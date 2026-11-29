@@ -161,6 +161,11 @@ tbody tr:hover{background:var(--bg)}
 
     <section id="s-overview" class="on">
       <div class="cards" id="kpis"></div>
+      <div class="panel">
+        <div class="head"><h2>Couples</h2><span class="muted">the habit Hugli is built on</span></div>
+        <div class="cards" id="pairs"></div>
+        <p class="note">Activated: both partners linked and each did something (a check-in, hug or note). 14-day retention: still linked and both active in days 8–14 after linking (only pairs linked at least 14 days ago count). This week: the last 7 days.</p>
+      </div>
       <div class="panel chart"><div class="head"><h2>Sign-ups, last 30 days</h2><span class="total" id="t-signups"></span></div><div id="c-signups-o"></div></div>
     </section>
 
@@ -219,7 +224,7 @@ tbody tr:hover{background:var(--bg)}
     auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   var $ = function (id) { return document.getElementById(id); };
-  var data = { overview: null, users: [], reports: [], waitlist: [], daily: [] };
+  var data = { overview: null, users: [], reports: [], waitlist: [], daily: [], pairs: null };
   var sort = { k: 'signed_up', asc: false };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -295,10 +300,10 @@ tbody tr:hover{background:var(--bg)}
   // ---------- data ----------
   async function load() {
     $('updated').textContent = 'Loading…';
-    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_users'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 30 })]);
+    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_users'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 30 }), sb.rpc('admin_pairs')]);
     var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
     if (err) { if (/Two-step|Not allowed/.test(err.message)) return route(); $('updated').textContent = 'Could not load: ' + err.message; return; }
-    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || [];
+    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data;
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
     render();
   }
@@ -351,6 +356,13 @@ tbody tr:hover{background:var(--bg)}
       kpi('Unlinks', o.unlinks_total, 'all time') +
       kpi('Reports to review', o.reports_open, o.reports_open ? 'see Reported notes' : 'all clear') +
       kpi('Website waitlist', o.waitlist_total || 0, 'from hugli.app');
+    var p = data.pairs;
+    $('pairs').innerHTML =
+      kpi('Pairs linked', p.pairs_ever, p.pairs_active + ' linked right now') +
+      kpi('Paired activation', pct(p.activation_pct), p.pairs_activated + ' pairs where both did something') +
+      kpi('14-day pair retention', pct(p.retention14_pct), p.pairs_14d_eligible ? 'of ' + p.pairs_14d_eligible + ' pairs linked 14+ days ago' : 'no pairs old enough yet') +
+      kpi('Repeat hugs', p.repeat_hug_pairs_7d, 'pairs hugging on 2+ days this week') +
+      kpi('Habit couples', p.habit_pairs_7d, 'both checking in on 3+ days this week');
     var signups = [{ k: 'signups', label: 'Sign-ups', c: '#C2334D' }];
     chart('c-signups-o', d, signups); $('t-signups').textContent = sum(d, 'signups');
     chart('c-signups', d, signups); $('t-signups2').textContent = sum(d, 'signups');
