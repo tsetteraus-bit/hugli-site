@@ -47,22 +47,46 @@ footer nav{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:8px}
 <div class="wrap">
 <header class="top"><img src="/mochi.png" alt=""><a class="brand" href="/">Hugli</a></header>
 
-<div id="ok">
+<div id="wait"><h1>Confirming your email…</h1></div>
+<div id="ok" hidden>
 <h1>Your email is confirmed</h1>
-<p>Thank you! Go back to Hugli on your phone and tap <strong>"I've confirmed, sign me in"</strong>.</p>
-<p><a href="hugli://" style="display:inline-block;background:#C2334D;color:#fff;padding:14px 22px;border-radius:999px;font-weight:600;text-decoration:none">Open Hugli</a></p>
+<p id="okPhone">Opening Hugli… If it doesn't open, tap the button, then sign in with your email and password.</p>
+<p id="okDesk" hidden>Now open Hugli on your phone and sign in with your email and password.</p>
+<p><a id="open" href="hugli://confirmed" style="display:inline-block;background:#C2334D;color:#fff;padding:14px 22px;border-radius:999px;font-weight:600;text-decoration:none">Open Hugli</a></p>
 </div>
 <div id="bad" hidden>
 <h1>This link has expired</h1>
 <p>Confirmation links work once and expire after an hour. Open Hugli, sign in with your email and password,
-and tap <strong>"Send the email again"</strong> for a fresh one.</p>
+and tap <strong>"Send the email again"</strong> for a fresh one. Already confirmed? Just sign in.</p>
 </div>
 <p><small>Need help? <a href="/support.html">Support</a></small></p>
 <script>
 (function () {
-  var all = location.search + location.hash;
-  if (/error=|error_code=/.test(all)) { document.getElementById('ok').hidden = true; document.getElementById('bad').hidden = false; }
+  var URL_ = "https://fpginklvarnmxoqtpzww.supabase.co", KEY = "sb_publishable_t2kc8e_IDGnzzPqMo1yBiQ_VGCmQNl3";
+  var q = new URLSearchParams(location.search), all = location.search + location.hash;
+  var phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  function show(id) { ['wait', 'ok', 'bad'].forEach(function (x) { document.getElementById(x).hidden = x !== id; }); }
+  function done() {
+    show('ok');
+    document.getElementById('okPhone').hidden = !phone;
+    document.getElementById('okDesk').hidden = phone;
+    document.getElementById('open').hidden = !phone;
+    if (phone) setTimeout(function () { location.href = 'hugli://confirmed'; }, 400);
+  }
+  var token = q.get('token_hash'), type = q.get('type') || 'signup';
   if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+  if (/error=|error_code=/.test(all)) return show('bad');
+  if (!token) return done(); // came back from Supabase's own link: already confirmed
+  fetch(URL_ + '/auth/v1/verify', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type: type, token_hash: token }) })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (res) {
+      if (!res.ok) return show('bad');
+      // This browser doesn't need to stay signed in: end the session the confirmation created.
+      if (res.j && res.j.access_token) fetch(URL_ + '/auth/v1/logout', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + res.j.access_token } }).catch(function () {});
+      done();
+    })
+    .catch(function () { show('bad'); });
 })();
 </script>
 <footer>
