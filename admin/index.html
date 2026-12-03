@@ -210,7 +210,7 @@ tbody tr:hover{background:var(--bg)}
     </section>
 
     <section id="s-feedback">
-      <div class="panel" style="margin-top:0"><h2>Feedback from the app</h2><p class="muted" style="margin:4px 0 0">What testers sent with "Send feedback" (You tab), newest first, with their app version.</p><div id="feedback"></div></div>
+      <div class="panel" style="margin-top:0"><h2>Feedback and problem reports</h2><p class="muted" style="margin:4px 0 0">"Send feedback" from the app (You tab) and "Report a problem" from hugli.app/report, newest first.</p><div id="feedback"></div></div>
     </section>
 
     <section id="s-waitlist">
@@ -399,7 +399,9 @@ tbody tr:hover{background:var(--bg)}
     var fresh = data.feedback.filter(function (f) { return !f.reviewed_at; }).length;
     $('n-feedback').textContent = fresh; $('n-feedback').hidden = !fresh;
     $('feedback').innerHTML = data.feedback.length ? data.feedback.map(function (f) {
-      return '<div class="report' + (f.reviewed_at ? ' done' : '') + '"><blockquote style="white-space:pre-wrap">' + esc(f.body) + '</blockquote><div class="muted" style="font-size:13px">' + esc(f.name || 'Someone') + ' · ' + esc(f.email || 'deleted account') + ' · ' + esc(f.platform || '') + ' ' + esc(f.app_version || '') + ' · ' + esc(ago(f.created_at)) + '</div>' +
+      return '<div class="report' + (f.reviewed_at ? ' done' : '') + '"><blockquote style="white-space:pre-wrap">' + esc(f.body) + '</blockquote><div class="muted" style="font-size:13px">' + (f.source === 'web'
+          ? '<strong>Website report</strong> · ' + esc(f.topic || 'other') + ' · ' + (f.reply_email ? 'reply to ' + esc(f.reply_email) : 'no reply email') + (f.email ? ' · signed in as ' + esc(f.email) : '')
+          : esc(f.name || 'Someone') + ' · ' + esc(f.email || 'deleted account') + ' · ' + esc(f.platform || '') + ' ' + esc(f.app_version || '')) + ' · ' + esc(ago(f.created_at)) + '</div>' +
         (f.reviewed_at ? '<div class="muted" style="font-size:13px">Done</div>' : '<div><button class="btn ghost small" data-fb="' + esc(f.id) + '" type="button">Mark done</button></div>') + '</div>';
     }).join('') : '<p class="muted">No feedback yet.</p>';
     $('n-waitlist').textContent = data.waitlist.length;

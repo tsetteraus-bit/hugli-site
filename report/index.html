@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report a problem with Hugli</title>
+<meta name="description" content="Tell the Hugli team about a problem.">
+<meta property="og:title" content="Report a problem with Hugli">
+<meta property="og:description" content="Tell the Hugli team about a problem.">
+<meta property="og:image" content="https://hugli.app/mochi.png">
+<link rel="icon" href="/mochi.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{--bg:#FFF8F7;--card:#FFFFFF;--ink:#1C1A23;--muted:#5E5866;--border:#F0DADD;--rose:#C2334D;--rose-dark:#9E2239;--rose-soft:#FCE3E8}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--rose-dark)}a:hover{color:var(--rose)}
+.wrap{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+header.top{display:flex;align-items:center;gap:12px;padding:8px 0 24px}
+header.top img{width:44px;height:44px;border-radius:12px}
+header.top a.brand{font:700 22px/1 Outfit,Inter,sans-serif;color:var(--ink);text-decoration:none}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.2;margin:0 0 .4em}
+h1{font-size:clamp(32px,7vw,52px);letter-spacing:-.5px}h2{font-size:24px;margin-top:1.6em}
+.hero{display:grid;gap:24px;align-items:center;padding:16px 0 8px}
+@media(min-width:720px){.hero{grid-template-columns:1.3fr 1fr}}
+.hero img{width:100%;max-width:300px;justify-self:center;border-radius:48px;box-shadow:0 20px 60px rgba(194,51,77,.25)}
+.lead{font-size:20px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:20px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-top:12px}
+.grid .card h3{font-size:18px}
+.grid .card p{margin:0;color:var(--muted);font-size:15px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+label.sr{position:absolute;left:-9999px}
+input[type=email]{flex:1 1 220px;min-height:48px;padding:0 14px;border:1px solid var(--border);border-radius:14px;font:inherit;background:#fff;color:var(--ink)}
+button{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:var(--rose);color:#fff;font:600 16px Inter,sans-serif;cursor:pointer}
+button:hover{background:var(--rose-dark)}
+#msg{width:100%;margin:4px 0 0;font-size:15px;min-height:1.4em}
+.promise{background:var(--rose-soft);border-color:var(--rose-soft)}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--border);font-size:14px;color:var(--muted)}
+footer nav{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:8px}
+.doc ul{padding-left:1.2em}.doc p,.doc li{margin:.3em 0}
+.muted{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><img src="/mochi.png" alt=""><a class="brand" href="/">Hugli</a></header>
+
+<main class="doc">
+<h1>Report a problem</h1>
+<p>Something not working, or something that worries you? Tell us here. In an emergency, call 000.</p>
+<form id="rp" style="display:grid;gap:12px;max-width:520px">
+<label>What is it about?<br><select id="topic" style="width:100%;min-height:44px;font:inherit;padding:8px;border-radius:10px">
+<option value="bug">Something isn't working</option><option value="account">My account or signing in</option>
+<option value="safety">Safety or someone's behaviour</option><option value="privacy">Privacy or my data</option>
+<option value="other">Something else</option></select></label>
+<label>What happened?<br><textarea id="body" maxlength="1000" rows="6" required style="width:100%;font:inherit;padding:10px;border-radius:10px" placeholder="What you were doing, what you expected, what happened instead. Please don't include passwords."></textarea></label>
+<label>Your email (optional, so we can reply)<br><input id="email" type="email" autocomplete="email" style="width:100%;min-height:44px;font:inherit;padding:8px;border-radius:10px"></label>
+<button id="send" type="submit" style="min-height:48px;background:#C2334D;color:#fff;border:0;border-radius:999px;font:inherit;font-weight:600;padding:0 22px;cursor:pointer">Send report</button>
+<p id="msg" role="status" aria-live="polite"></p>
+</form>
+<p><small>We only use what you send to look into it. See our <a href="/privacy.html">privacy policy</a>.</small></p>
+</main>
+<script>
+(function () {
+  var URL_ = "https://fpginklvarnmxoqtpzww.supabase.co", KEY = "sb_publishable_t2kc8e_IDGnzzPqMo1yBiQ_VGCmQNl3";
+  var f = document.getElementById('rp'), msg = document.getElementById('msg'), btn = document.getElementById('send');
+  f.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var body = document.getElementById('body').value.trim();
+    if (!body) { msg.textContent = 'Please tell us what happened.'; return; }
+    btn.disabled = true; msg.textContent = 'Sending…';
+    fetch(URL_ + '/rest/v1/rpc/report_problem', { method: 'POST', headers: { apikey: KEY, Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_topic: document.getElementById('topic').value, p_body: body, p_email: document.getElementById('email').value.trim() || null }) })
+      .then(function (r) { return r.ok ? null : r.json().then(function (j) { throw new Error(j.message || 'Could not send'); }); })
+      .then(function () { f.reset(); msg.textContent = 'Thank you. We got your report and will look into it.'; })
+      .catch(function (err) { msg.textContent = err.message + ' You can also email hello.hugliapp@gmail.com.'; })
+      .then(function () { btn.disabled = false; });
+  });
+})();
+</script>
+<footer>
+<nav><a href="/">Home</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/support.html">Support</a><a href="/delete-account.html">Delete your account</a><a href="/report/">Report a problem</a></nav>
+<div>© 2026 Hugli · Melbourne, Australia · <a href="mailto:hello.hugliapp@gmail.com">hello.hugliapp@gmail.com</a></div>
+</footer>
+</div>
+</body>
+</html>
