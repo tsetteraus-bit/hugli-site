@@ -150,6 +150,7 @@ tbody tr:hover{background:var(--bg)}
     <a href="#accounts" data-s="accounts">Accounts <span class="pill" id="n-accounts"></span></a>
     <a href="#testers" data-s="testers">Testers</a>
     <a href="#reports" data-s="reports">Reported notes <span class="pill" id="n-reports" hidden></span></a>
+    <a href="#feedback" data-s="feedback">Feedback <span class="pill" id="n-feedback" hidden></span></a>
     <a href="#waitlist" data-s="waitlist">Waitlist <span class="pill" id="n-waitlist"></span></a>
     <div class="foot">
       <span>Accounts and counts only. Nobody's check-ins, notes, voice notes or pictures.</span>
@@ -206,6 +207,10 @@ tbody tr:hover{background:var(--bg)}
 
     <section id="s-reports">
       <div class="panel" style="margin-top:0"><h2>Reported notes</h2><p class="muted" style="margin:4px 0 0">The only message text you can see, because someone asked you to review it.</p><div id="reports"></div></div>
+    </section>
+
+    <section id="s-feedback">
+      <div class="panel" style="margin-top:0"><h2>Feedback from the app</h2><p class="muted" style="margin:4px 0 0">What testers sent with "Send feedback" (You tab), newest first, with their app version.</p><div id="feedback"></div></div>
     </section>
 
     <section id="s-waitlist">
@@ -300,10 +305,10 @@ tbody tr:hover{background:var(--bg)}
   // ---------- data ----------
   async function load() {
     $('updated').textContent = 'Loading…';
-    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_users'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 30 }), sb.rpc('admin_pairs')]);
+    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_users'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 30 }), sb.rpc('admin_pairs'), sb.rpc('admin_feedback', { p_limit: 200 })]);
     var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
     if (err) { if (/Two-step|Not allowed/.test(err.message)) return route(); $('updated').textContent = 'Could not load: ' + err.message; return; }
-    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data;
+    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data; data.feedback = res[6].data || [];
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
     render();
   }
@@ -391,6 +396,12 @@ tbody tr:hover{background:var(--bg)}
       return '<div class="report' + (r.reviewed ? ' done' : '') + '"><blockquote>“' + esc(r.body) + '”</blockquote><div class="muted" style="font-size:13px">From ' + esc(r.reported_email || 'deleted account') + ' · reported by ' + esc(r.reporter_email || 'deleted account') + ' · ' + esc(ago(r.reported_at)) + '</div>' +
         (r.reviewed ? '<div class="muted" style="font-size:13px">Reviewed</div>' : '<div><button class="btn ghost small" data-review="' + esc(r.id) + '" type="button">Mark reviewed</button></div>') + '</div>';
     }).join('') : '<p class="muted">No reported notes. All clear.</p>';
+    var fresh = data.feedback.filter(function (f) { return !f.reviewed_at; }).length;
+    $('n-feedback').textContent = fresh; $('n-feedback').hidden = !fresh;
+    $('feedback').innerHTML = data.feedback.length ? data.feedback.map(function (f) {
+      return '<div class="report' + (f.reviewed_at ? ' done' : '') + '"><blockquote style="white-space:pre-wrap">' + esc(f.body) + '</blockquote><div class="muted" style="font-size:13px">' + esc(f.name || 'Someone') + ' · ' + esc(f.email || 'deleted account') + ' · ' + esc(f.platform || '') + ' ' + esc(f.app_version || '') + ' · ' + esc(ago(f.created_at)) + '</div>' +
+        (f.reviewed_at ? '<div class="muted" style="font-size:13px">Done</div>' : '<div><button class="btn ghost small" data-fb="' + esc(f.id) + '" type="button">Mark done</button></div>') + '</div>';
+    }).join('') : '<p class="muted">No feedback yet.</p>';
     $('n-waitlist').textContent = data.waitlist.length;
     $('t-waitlist').querySelector('tbody').innerHTML = data.waitlist.map(function (w) { return '<tr><td>' + esc(w.email) + '</td><td>' + esc(fmtDate(w.joined)) + '</td></tr>'; }).join('') || '<tr><td colspan="2" class="muted">No one yet.</td></tr>';
   }
@@ -423,6 +434,14 @@ tbody tr:hover{background:var(--bg)}
     load();
   });
 
+  $('feedback').addEventListener('click', async function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-fb'); if (!id) return;
+    e.target.disabled = true;
+    var r = await sb.rpc('admin_mark_feedback_reviewed', { p_id: Number(id) });
+    if (r.error) { alert('Could not update: ' + r.error.message); e.target.disabled = false; return; }
+    load();
+  });
+
   function csv(name, head, rows) {
     var cell = function (v) { v = v == null ? '' : String(v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
     var text = [head.map(cell).join(',')].concat(rows.map(function (r) { return r.map(cell).join(','); })).join('\r\n');
@@ -440,7 +459,7 @@ tbody tr:hover{background:var(--bg)}
   });
 
   // ---------- navigation ----------
-  var titles = { overview: 'Overview', activity: 'Activity', accounts: 'Accounts', testers: 'Testers', reports: 'Reported notes', waitlist: 'Waitlist' };
+  var titles = { overview: 'Overview', activity: 'Activity', accounts: 'Accounts', testers: 'Testers', reports: 'Reported notes', feedback: 'Feedback', waitlist: 'Waitlist' };
   function nav() {
     var s = (location.hash || '#overview').slice(1); if (!titles[s]) s = 'overview';
     document.querySelectorAll('main section').forEach(function (el) { el.classList.toggle('on', el.id === 's-' + s); });
