@@ -52,7 +52,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:8px}
 <h1>Your email is confirmed</h1>
 <p id="okPhone">Opening Hugli… If it doesn't open, tap the button, then sign in with your email and password.</p>
 <p id="okDesk" hidden>Now open Hugli on your phone and sign in with your email and password.</p>
-<p><a id="open" href="hugli://confirmed" style="display:inline-block;background:#C2334D;color:#fff;padding:14px 22px;border-radius:999px;font-weight:600;text-decoration:none">Open Hugli</a></p>
+<p><a id="open" href="hugli://sign-in" style="display:inline-block;background:#C2334D;color:#fff;padding:14px 22px;border-radius:999px;font-weight:600;text-decoration:none">Open Hugli</a></p>
 </div>
 <div id="bad" hidden>
 <h1>This link has expired</h1>
@@ -71,7 +71,7 @@ and tap <strong>"Send the email again"</strong> for a fresh one. Already confirm
     document.getElementById('okPhone').hidden = !phone;
     document.getElementById('okDesk').hidden = phone;
     document.getElementById('open').hidden = !phone;
-    if (phone) setTimeout(function () { location.href = 'hugli://confirmed'; }, 400);
+    if (phone) setTimeout(function () { location.href = 'hugli://sign-in'; }, 400);
   }
   var token = q.get('token_hash'), type = q.get('type') || 'signup';
   if (location.search || location.hash) history.replaceState(null, '', location.pathname);
