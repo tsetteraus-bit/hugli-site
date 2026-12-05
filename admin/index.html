@@ -166,6 +166,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     <a href="#funnel" data-s="funnel">Funnel</a>
     <a href="#retention" data-s="retention">Retention</a>
     <a href="#features" data-s="features">Feature use</a>
+    <a href="#growth" data-s="growth">Growth</a>
     <a href="#accounts" data-s="accounts">Accounts <span class="pill" id="n-accounts"></span></a>
     <a href="#testers" data-s="testers">Testers</a>
     <a href="#reports" data-s="reports">Reported notes <span class="pill" id="n-reports" hidden></span></a>
@@ -235,6 +236,16 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
         <h2>Which features couples use</h2>
         <div class="tablewrap" style="margin-top:10px"><table id="t-features"></table></div>
         <p class="note">Counts only, never content. Counted from 5 Dec 2026; earlier days only include items that still existed then (notes and voice notes are deleted after 7 days). Platform filter doesn't apply here.</p>
+      </div>
+    </section>
+
+    <section id="s-growth">
+      <div class="kpis" id="growth-kpis"></div>
+      <div class="panel chart"><div class="head"><h2>Cards shared and codes used, per <span id="growth-g">day</span></h2></div><div id="c-growth"></div></div>
+      <div class="panel">
+        <h2>Which cards get shared</h2>
+        <div class="tablewrap" style="margin-top:10px"><table id="t-growth"></table></div>
+        <p class="note">Counts only: never who shared what, never the picture. A share is counted when someone opens the share sheet with a card (they may still cancel). Codes are 7 characters, on cards (QR) and in “Tell a couple”. A couple is rewarded (matching heart scarves for both couples) once the new couple is linked and both were active on 3 days. Test accounts are always left out of the numbers above the chart.</p>
       </div>
     </section>
 
@@ -377,7 +388,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
 
   // ---------- data ----------
   async function load() {
-    $('updated').textContent = 'Loading…';
+    $('updated').textContent = 'Loading…'; growthCache = {};
     var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_accounts'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 365 }), sb.rpc('admin_pairs'), sb.rpc('admin_feedback', { p_limit: 200 }), sb.rpc('admin_sales'), sb.rpc('admin_features', { p_days: 1100 })]);
     var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
     if (err) { if (/Two-step|Not allowed/.test(err.message)) return route(); $('updated').textContent = 'Could not load: ' + err.message; return; }
@@ -596,7 +607,8 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
 
   // ---------- feature use ----------
   var FEATURES = [['checkin', 'Check-ins (meal, water, sleep, mood…)'], ['custom_checkin', 'Own check-ins'], ['hug', 'Hugs'], ['nudge', 'Nudges'], ['note', 'Little notes'], ['voice_note', 'Voice notes'],
-    ['letter', 'Sealed letters (Plus)'], ['surprise', 'Surprises (Plus)'], ['hard_week', 'Hard weeks'], ['visit', 'Visit countdowns'], ['what_helps_me', 'What helps me cards'], ['feedback', 'Feedback sent']];
+    ['letter', 'Sealed letters (Plus)'], ['surprise', 'Surprises (Plus)'], ['hard_week', 'Hard weeks'], ['visit', 'Visit countdowns'], ['what_helps_me', 'What helps me cards'], ['feedback', 'Feedback sent'],
+    ['share', 'Cards shared'], ['referral', 'Invite codes used']];
   function featureTotals(s) {
     var t = {}; data.features.forEach(function (r) { if (F.hideTest && r.test) return; if (!inSpan(r.day, s)) return; t[r.feature] = (t[r.feature] || 0) + Number(r.n); }); return t;
   }
@@ -614,6 +626,35 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     $('feat-g').textContent = g;
     var rows = bucketRows(s, g, data.features.filter(function (r) { return r.feature === F.feature && !(F.hideTest && r.test); }), function (r) { return r.day; }, [{ k: 'n', v: function (r) { return Number(r.n); } }]);
     chart('c-feature', rows, [{ k: 'n', label: (FEATURES.filter(function (f) { return f[0] === F.feature; })[0] || ['', ''])[1], c: '#5B3FA0' }], { g: g });
+  }
+
+  // ---------- growth (share cards + couple invite codes; migration 031) ----------
+  var growthCache = {};
+  function renderGrowth(s, g) {
+    var days = Math.max(1, Math.round((new Date(ymd(new Date()) + 'T12:00:00') - new Date(s.from + 'T12:00:00')) / 86400000) + 1);
+    $('growth-g').textContent = g;
+    var rows = bucketRows(s, g, data.features.filter(function (r) { return (r.feature === 'share' || r.feature === 'referral') && !(F.hideTest && r.test); }), function (r) { return r.day; },
+      [{ k: 'share', v: function (r) { return r.feature === 'share' ? Number(r.n) : 0; } }, { k: 'referral', v: function (r) { return r.feature === 'referral' ? Number(r.n) : 0; } }]);
+    chart('c-growth', rows, [{ k: 'share', label: 'Cards shared', c: '#C2334D' }, { k: 'referral', label: 'Invite codes used', c: '#1F5A96' }], { g: g });
+    function show(x) {
+      var k = x.inviters ? (x.referred_linked / 2 / x.inviters).toFixed(2) : 'n/a';
+      $('growth-kpis').innerHTML =
+        kpi('Cards shared', x.shares, x.sharers + (x.sharers === 1 ? ' person' : ' people') + ' shared') +
+        kpi('Codes used', x.referred, 'by new sign-ups') +
+        kpi('Joined and linked', x.referred_linked, 'people who used a code and are linked now') +
+        kpi('Rewarded', x.rewarded, 'new couples settled in (heart scarves sent)') +
+        kpi('New couples per inviter', k, 'linked couples ÷ people whose code was used') +
+        kpi('Invite codes made', x.codes, 'all time');
+      var labels = Object.keys(x.shares_by_label || {}).sort(function (a, b) { return x.shares_by_label[b] - x.shares_by_label[a]; });
+      $('t-growth').innerHTML = '<thead><tr><th>Card</th><th class="num">Shared</th></tr></thead><tbody>' +
+        (labels.length ? labels.map(function (l) { return '<tr><td>' + esc(l === 'card' ? 'Card of our otters' : l === 'milestone' ? 'Milestone' : l) + '</td><td class="num">' + x.shares_by_label[l] + '</td></tr>'; }).join('') : '<tr><td colspan="2" class="muted">No cards shared in this period yet.</td></tr>') + '</tbody>';
+    }
+    if (growthCache[days]) return show(growthCache[days]);
+    $('growth-kpis').innerHTML = '<p class="muted">Loading…</p>';
+    sb.rpc('admin_growth', { p_days: days }).then(function (r) {
+      if (r.error) { $('growth-kpis').innerHTML = '<p class="muted">Could not load: ' + esc(r.error.message) + '</p>'; return; }
+      growthCache[days] = r.data; show(r.data);
+    });
   }
 
   // ---------- activity (from admin_daily, Melbourne days) ----------
@@ -635,6 +676,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     funnel: 'Filters: dates (sign-up date), platform (the phone they last used), test accounts, compare.',
     retention: 'Filters: dates (sign-up date), platform, test accounts.',
     features: 'Filters: dates, grouping, test accounts, compare. Platform doesn’t apply.',
+    growth: 'Filters: dates (counted back from today) and grouping; test accounts for the chart. Platform doesn’t apply.',
     accounts: 'Filters: platform and test accounts, plus the choices next to the search box.',
     testers: 'Last 14 days, everyone. Filters don’t apply.', reports: '', feedback: '', waitlist: ''
   };
@@ -685,7 +727,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     var d30 = d.slice(-30);
     chart('c-signups-o', d30, [{ k: 'signups', label: 'Sign-ups', c: '#C2334D' }]); $('t-signups').textContent = sum(d30, 'signups');
     var s = span(), g = grouping(s);
-    renderActivity(s, g); renderRevenue(s, g); renderFunnel(s); renderRetention(s); renderFeatures(s, g);
+    renderActivity(s, g); renderRevenue(s, g); renderFunnel(s); renderRetention(s); renderFeatures(s, g); renderGrowth(s, g);
 
     var last14 = d.slice(-14), hit = last14.filter(function (r) { return Number(r.active_users) >= 12; }).length;
     var run = 0; for (var i = last14.length - 1; i >= 0 && Number(last14[i].active_users) >= 12; i--) run++;
