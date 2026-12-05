@@ -86,6 +86,21 @@ tbody tr:hover{background:var(--bg)}
 .goal span{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:600;background:#F4F1F5;color:var(--muted)}
 .goal span.hit{background:var(--green-soft);color:var(--green)}
 .note{font-size:13px;color:var(--muted);margin-top:10px}
+.filters{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px 14px;margin-bottom:6px;font-size:14px}
+.filters label{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--muted)}
+.filters label.check{font-weight:500;color:var(--ink);cursor:pointer}
+select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.applies{font-size:13px;color:var(--muted);margin:0 0 18px}
+.delta{font-size:13px;font-weight:600;margin-left:6px}.delta.up{color:var(--green)}.delta.down{color:var(--rose-dark)}.delta.same{color:var(--muted)}
+.funnel{display:grid;gap:10px;margin-top:8px}
+.funnel .row{display:grid;grid-template-columns:230px 1fr 150px;gap:12px;align-items:center}
+.funnel .bar{height:28px;border-radius:8px;background:var(--line);overflow:hidden}
+.funnel .bar i{display:block;height:100%;background:var(--rose);border-radius:8px}
+.funnel .num{font-size:13px;color:var(--muted);text-align:right}.funnel .num b{color:var(--ink);font-size:15px}
+.heat td.cell{text-align:center;font-weight:600;min-width:54px}
+.tag.test{background:var(--amber-soft);color:var(--amber)}.tag.plus{background:var(--rose-soft);color:var(--rose-dark)}
+.linkbtn{background:none;border:0;padding:0;color:var(--rose-dark);font-weight:600;cursor:pointer;text-decoration:underline;font-size:13px}
+@media(max-width:820px){.funnel .row{grid-template-columns:1fr}}
 @media(max-width:820px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--border)}aside .foot{display:none}main{padding:20px 16px}.charts{grid-template-columns:1fr}}
 </style>
 </head>
@@ -146,7 +161,11 @@ tbody tr:hover{background:var(--bg)}
   <aside>
     <div class="brand"><img src="/mochi.png" alt="">Hugli admin</div>
     <a href="#overview" data-s="overview" class="on">Overview</a>
+    <a href="#revenue" data-s="revenue">Revenue</a>
     <a href="#activity" data-s="activity">Activity</a>
+    <a href="#funnel" data-s="funnel">Funnel</a>
+    <a href="#retention" data-s="retention">Retention</a>
+    <a href="#features" data-s="features">Feature use</a>
     <a href="#accounts" data-s="accounts">Accounts <span class="pill" id="n-accounts"></span></a>
     <a href="#testers" data-s="testers">Testers</a>
     <a href="#reports" data-s="reports">Reported notes <span class="pill" id="n-reports" hidden></span></a>
@@ -159,6 +178,15 @@ tbody tr:hover{background:var(--bg)}
   </aside>
   <main>
     <div class="top"><h1 id="title">Overview</h1><span class="updated" id="updated"></span><button class="btn ghost small" id="b-refresh" type="button">Refresh</button></div>
+    <div class="filters" id="filters">
+      <label>Dates <select id="f-range"><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="month">This month</option><option value="lastmonth">Last month</option><option value="year">This year</option><option value="all">All time</option><option value="custom">Choose dates</option></select></label>
+      <span id="f-custom" hidden><input type="date" id="f-from" aria-label="From"> to <input type="date" id="f-to" aria-label="To"></span>
+      <label>Group by <select id="f-group"><option value="auto">Auto</option><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label>
+      <label>Platform <select id="f-platform"><option value="">All</option><option value="android">Android</option><option value="ios">iPhone</option></select></label>
+      <label class="check"><input type="checkbox" id="f-hidetest"> Hide test accounts</label>
+      <label class="check"><input type="checkbox" id="f-compare"> Compare with the period before</label>
+    </div>
+    <p class="applies" id="f-applies"></p>
 
     <section id="s-overview" class="on">
       <div class="cards" id="kpis"></div>
@@ -170,6 +198,46 @@ tbody tr:hover{background:var(--bg)}
       <div class="panel chart"><div class="head"><h2>Sign-ups, last 30 days</h2><span class="total" id="t-signups"></span></div><div id="c-signups-o"></div></div>
     </section>
 
+    <section id="s-revenue">
+      <div class="cards" id="rev-kpis"></div>
+      <div class="panel chart"><div class="head"><h2>Money in (A$, after refunds)</h2><span class="total" id="t-rev"></span></div><div id="c-rev"></div>
+        <div class="legend"><span><i style="background:#1C1A23"></i>App Store</span><span><i style="background:var(--green)"></i>Google Play</span><span><i style="background:#9C93A3"></i>Other</span></div></div>
+      <div class="charts" style="margin-top:18px">
+        <div class="panel"><h2>By country</h2><div class="tablewrap" style="margin-top:10px"><table id="t-country"></table></div></div>
+        <div class="panel"><h2>By store</h2><div class="tablewrap" style="margin-top:10px"><table id="t-store"></table></div></div>
+      </div>
+      <div class="panel">
+        <div class="head"><h2>Sales</h2><div class="tools"><label class="muted" style="font-size:14px">A$ per US$ <input type="number" id="f-usd" step="0.01" min="0.5" max="3" style="width:90px"></label><button class="btn ghost small" id="b-csv-sales" type="button">Export CSV</button></div></div>
+        <div class="tablewrap"><table id="t-sales"><thead><tr><th>Date</th><th>Store</th><th>Country</th><th class="num">Paid</th><th class="num">A$</th><th class="num">You keep (est.)</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
+        <p class="note">Anonymous sales ledger: no names or emails, and it stays when an account is deleted (tax records). "You keep" = price minus GST/VAT minus the store fee (15%), before income tax. Prices come from RevenueCat; "list price" means the store didn't send one, so the country's list price (A$4.99 / NZ$5.99) is used. Other currencies are converted with the A$ per US$ rate above. For exact payouts, use RevenueCat, App Store Connect and Play Console.</p>
+      </div>
+    </section>
+
+    <section id="s-funnel">
+      <div class="panel" style="margin-top:0">
+        <div class="head"><h2>From sign-up to Plus</h2><span class="muted" id="funnel-sub"></span></div>
+        <div class="funnel" id="funnel"></div>
+        <p class="note">Everyone who signed up in the chosen dates, and how far they got. "Came back in week 2" = a check-in 7–13 days after joining; only people who joined at least 14 days ago count there. "Has Plus" includes people who get it from their partner.</p>
+      </div>
+    </section>
+
+    <section id="s-retention">
+      <div class="panel" style="margin-top:0">
+        <div class="head"><h2>Still active, by sign-up week</h2><span class="muted">% of each week's sign-ups who made a check-in in week N after joining</span></div>
+        <div class="tablewrap"><table id="t-retention" class="heat"></table></div>
+        <p class="note">Week 0 = the first 7 days after joining. Empty cells are weeks that haven't happened yet. Up to 12 most recent sign-up weeks in the chosen dates.</p>
+      </div>
+    </section>
+
+    <section id="s-features">
+      <div class="panel chart" style="margin-top:0"><div class="head"><h2>Used per <span id="feat-g">day</span></h2><select id="f-feature" aria-label="Feature"></select></div><div id="c-feature"></div></div>
+      <div class="panel">
+        <h2>Which features couples use</h2>
+        <div class="tablewrap" style="margin-top:10px"><table id="t-features"></table></div>
+        <p class="note">Counts only, never content. Counted from 5 Dec 2026; earlier days only include items that still existed then (notes and voice notes are deleted after 7 days). Platform filter doesn't apply here.</p>
+      </div>
+    </section>
+
     <section id="s-activity">
       <div class="charts">
         <div class="panel chart"><div class="head"><h2>Sign-ups</h2><span class="total" id="t-signups2"></span></div><div id="c-signups"></div></div>
@@ -178,16 +246,21 @@ tbody tr:hover{background:var(--bg)}
         <div class="panel chart"><div class="head"><h2>Love sent</h2></div><div id="c-love"></div>
           <div class="legend"><span><i style="background:var(--rose)"></i>Hugs</span><span><i style="background:var(--blue)"></i>Nudges</span><span><i style="background:var(--purple)"></i>Notes</span><span><i style="background:var(--green)"></i>Voice notes</span></div></div>
       </div>
-      <p class="note">Days are Melbourne days. Notes and voice notes are deleted after 7 days, so older days show fewer of them.</p>
+      <p class="note">Days are Melbourne days (up to the last 365). Notes and voice notes are deleted after 7 days, so older days show fewer of them (Feature use keeps permanent counts). Test accounts are included here.</p>
     </section>
 
     <section id="s-accounts">
       <div class="panel" style="margin-top:0">
         <div class="head"><h2>Accounts</h2>
-          <div class="tools"><input type="search" id="q" placeholder="Search email or name" aria-label="Search accounts"><button class="btn ghost small" id="b-csv-accounts" type="button">Export CSV</button></div></div>
+          <div class="tools"><input type="search" id="q" placeholder="Search email or name" aria-label="Search accounts">
+            <select id="a-joined" aria-label="Joined"><option value="">Joined any time</option><option value="span">Joined in the chosen dates</option></select>
+            <select id="a-linked" aria-label="Linked"><option value="">Linked or not</option><option value="yes">Linked now</option><option value="no">Not linked</option></select>
+            <select id="a-plus" aria-label="Plus"><option value="">Plus or not</option><option value="yes">Has Plus</option><option value="mine">Bought Plus</option><option value="no">No Plus</option></select>
+            <select id="a-active" aria-label="Active"><option value="">Active or not</option><option value="yes">Active in 7 days</option><option value="no">Quiet for 7 days</option></select>
+            <button class="btn ghost small" id="b-csv-accounts" type="button">Export CSV</button></div></div>
         <div class="tablewrap"><table id="t-accounts"><thead><tr>
           <th data-k="email">Email</th><th data-k="display_name">Name</th><th data-k="signed_up" class="sorted">Joined</th><th data-k="last_sign_in">Last sign-in</th>
-          <th data-k="last_active">Last check-in</th><th data-k="linked">Linked</th><th data-k="notifications_on">Notifications</th><th data-k="checkins_7d" class="num">Check-ins (7 days)</th>
+          <th data-k="last_active">Last check-in</th><th data-k="linked">Linked</th><th data-k="plus">Plus</th><th data-k="platform">Phone</th><th data-k="notifications_on">Notifications</th><th data-k="checkins_7d" class="num">Check-ins (7 days)</th><th data-k="is_test">Test</th>
         </tr></thead><tbody></tbody></table></div>
         <p class="note" id="acc-count"></p>
       </div>
@@ -229,7 +302,7 @@ tbody tr:hover{background:var(--bg)}
     auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   var $ = function (id) { return document.getElementById(id); };
-  var data = { overview: null, users: [], reports: [], waitlist: [], daily: [], pairs: null };
+  var data = { overview: null, users: [], reports: [], waitlist: [], daily: [], pairs: null, sales: [], features: [] };
   var sort = { k: 'signed_up', asc: false };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -305,10 +378,10 @@ tbody tr:hover{background:var(--bg)}
   // ---------- data ----------
   async function load() {
     $('updated').textContent = 'Loading…';
-    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_users'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 30 }), sb.rpc('admin_pairs'), sb.rpc('admin_feedback', { p_limit: 200 })]);
+    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_accounts'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 365 }), sb.rpc('admin_pairs'), sb.rpc('admin_feedback', { p_limit: 200 }), sb.rpc('admin_sales'), sb.rpc('admin_features', { p_days: 1100 })]);
     var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
     if (err) { if (/Two-step|Not allowed/.test(err.message)) return route(); $('updated').textContent = 'Could not load: ' + err.message; return; }
-    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data; data.feedback = res[6].data || [];
+    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data; data.feedback = res[6].data || []; data.sales = res[7].data || []; data.features = res[8].data || [];
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
     render();
   }
@@ -328,10 +401,11 @@ tbody tr:hover{background:var(--bg)}
     max = Math.ceil(max * 1.15);
     var bw = (W - pad.l - pad.r) / rows.length, y = function (v) { return pad.t + (H - pad.t - pad.b) * (1 - v / max); };
     var g = '';
-    [0, 0.5, 1].forEach(function (f) { var v = Math.round(max * f), yy = y(v); g += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + yy + '" y2="' + yy + '" stroke="#F5E6E8"/><text x="' + (pad.l - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="10" fill="#5E5866">' + v + '</text>'; });
+    [0, 0.5, 1].forEach(function (f) { var v = Math.round(max * f), yy = y(v);
+      if (opts.money) v = '$' + v; g += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + yy + '" y2="' + yy + '" stroke="#F5E6E8"/><text x="' + (pad.l - 6) + '" y="' + (yy + 4) + '" text-anchor="end" font-size="10" fill="#5E5866">' + v + '</text>'; });
     rows.forEach(function (r, i) {
-      var base = 0, x = pad.l + i * bw + bw * 0.15, w = bw * 0.7, title = new Date(r.day + 'T12:00:00').toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
-      var tip = title + ': ' + series.map(function (s) { return s.label + ' ' + r[s.k]; }).join(', ');
+      var base = 0, x = pad.l + i * bw + bw * 0.15, w = bw * 0.7, title = fmtBucket(r.day, opts.g || 'day');
+      var tip = title + ': ' + series.map(function (s) { return s.label + ' ' + (opts.money ? money(r[s.k]) : r[s.k]); }).join(', ');
       series.forEach(function (s) {
         var v = Number(r[s.k]); if (!v) return;
         g += '<rect x="' + x.toFixed(1) + '" y="' + y(base + v).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (y(base) - y(base + v)).toFixed(1) + '" rx="2" fill="' + s.c + '"><title>' + esc(tip) + '</title></rect>';
@@ -341,9 +415,248 @@ tbody tr:hover{background:var(--bg)}
       if ((i % step === 0 && rows.length - 1 - i >= step / 2) || i === rows.length - 1) g += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle" font-size="10" fill="#5E5866">' + esc(title) + '</text>';
     });
     if (opts.line) g += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + y(opts.line) + '" y2="' + y(opts.line) + '" stroke="#C2334D" stroke-dasharray="5 4"/>';
-    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(series.map(function (s) { return s.label; }).join(', ')) + ' per day">' + g + '</svg>';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(series.map(function (s) { return s.label; }).join(', ')) + ' per ' + (opts.g || 'day') + '">' + g + '</svg>';
   }
   function sum(rows, k) { return rows.reduce(function (s, r) { return s + Number(r[k]); }, 0); }
+
+  // ---------- filters (kept on this computer only) ----------
+  var F = { range: '30', from: '', to: '', group: 'auto', platform: '', hideTest: true, compare: false, usd: 1.52, feature: 'hug' };
+  try { var saved = JSON.parse(localStorage.getItem('hugli.admin.filters') || '{}'); Object.keys(F).forEach(function (k) { if (saved[k] != null) F[k] = saved[k]; }); } catch (e) {}
+  function saveF() { try { localStorage.setItem('hugli.admin.filters', JSON.stringify(F)); } catch (e) {} }
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function ymd(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function addD(s, n) { var d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); }
+  function dayOf(iso) { return ymd(new Date(iso)); }
+  function nDays(a, b) { return Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5) + 1; }
+  function span() {
+    var t = new Date(), today = ymd(t);
+    if (F.range === 'custom' && F.from && F.to) return F.from <= F.to ? { from: F.from, to: F.to } : { from: F.to, to: F.from };
+    if (F.range === 'month') return { from: ymd(new Date(t.getFullYear(), t.getMonth(), 1)), to: today };
+    if (F.range === 'lastmonth') return { from: ymd(new Date(t.getFullYear(), t.getMonth() - 1, 1)), to: ymd(new Date(t.getFullYear(), t.getMonth(), 0)) };
+    if (F.range === 'year') return { from: ymd(new Date(t.getFullYear(), 0, 1)), to: today };
+    if (F.range === 'all') {
+      var first = data.users.reduce(function (m, u) { var d = dayOf(u.signed_up); return d < m ? d : m; }, today);
+      return { from: first, to: today };
+    }
+    var n = Number(F.range) || 30; return { from: addD(today, -(n - 1)), to: today };
+  }
+  function prevSpan(s) { var n = nDays(s.from, s.to); return { from: addD(s.from, -n), to: addD(s.from, -1) }; }
+  function inSpan(d, s) { return d >= s.from && d <= s.to; }
+  function grouping(s) { if (F.group !== 'auto') return F.group; var n = nDays(s.from, s.to); return n <= 45 ? 'day' : n <= 200 ? 'week' : 'month'; }
+  function bucketOf(d, g) { if (g === 'day') return d; if (g === 'month') return d.slice(0, 8) + '01'; var x = new Date(d + 'T12:00:00'); return addD(d, -((x.getDay() + 6) % 7)); }
+  function bucketList(s, g) { var out = [], seen = {}; for (var d = s.from; d <= s.to; d = addD(d, 1)) { var b = bucketOf(d, g); if (!seen[b]) { seen[b] = 1; out.push(b); } } return out; }
+  function fmtBucket(b, g) {
+    var d = new Date(b + 'T12:00:00');
+    if (g === 'month') return d.toLocaleDateString('en-AU', { month: 'short', year: '2-digit' });
+    var t = d.toLocaleDateString('en-AU', { day: 'numeric', month: 'short' });
+    return g === 'week' ? 'w/c ' + t : t;
+  }
+  /** rows [{day: bucket, key: value…}] summing items (each with a YYYY-MM-DD from dateOf) into buckets. */
+  function bucketRows(s, g, items, dateOf, keys) {
+    var idx = {}, rows = bucketList(s, g).map(function (b) { var r = { day: b }; keys.forEach(function (k) { r[k.k] = 0; }); idx[b] = r; return r; });
+    items.forEach(function (it) { var d = dateOf(it); if (!inSpan(d, s)) return; var r = idx[bucketOf(d, g)]; if (!r) return; keys.forEach(function (k) { r[k.k] += k.v(it); }); });
+    keys.forEach(function (k) { if (k.round) rows.forEach(function (r) { r[k.k] = Math.round(r[k.k] * 100) / 100; }); });
+    return rows;
+  }
+  function money(v) { return v == null || isNaN(v) ? 'n/a' : 'A$' + Number(v).toLocaleString('en-AU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function delta(cur, prev, isPct) {
+    if (!F.compare) return '';
+    if (prev == null || cur == null) return '<span class="delta same">n/a before</span>';
+    var diff = cur - prev;
+    if (Math.abs(diff) < 1e-9) return '<span class="delta same">= before</span>';
+    var txt = isPct ? (diff > 0 ? '+' : '') + Math.round(diff) + ' pts' : prev ? (diff > 0 ? '+' : '') + Math.round(100 * diff / prev) + '%' : 'new';
+    return '<span class="delta ' + (diff > 0 ? 'up' : 'down') + '">' + (diff > 0 ? '▲ ' : '▼ ') + esc(txt) + '</span>';
+  }
+  function kpiD(label, value, sub, cur, prev, isPct) {
+    return '<div class="card kpi"><div class="label">' + esc(label) + '</div><div class="value">' + esc(value) + delta(cur, prev, isPct) + '</div><div class="sub">' + esc(sub) + '</div></div>';
+  }
+  function people() {
+    return data.users.filter(function (u) { return (!F.hideTest || !u.is_test) && (!F.platform || u.platform === F.platform); });
+  }
+  function pctOf(a, b) { return b ? Math.round(100 * a / b) : null; }
+
+  // ---------- revenue ----------
+  var STORE = { app_store: 'App Store', play_store: 'Google Play', test: 'Test', other: 'Other' };
+  var TAX = { AU: 1 / 11, NZ: 0.15 / 1.15 };
+  function aud(x) {
+    var p = Number(x.price);
+    if (x.currency === 'AUD') return p;
+    if (x.price_usd != null) return Number(x.price_usd) * F.usd;
+    if (x.currency === 'NZD') return p * 0.91;
+    if (x.currency === 'USD') return p * F.usd;
+    return null;
+  }
+  function kept(x) {
+    var a = aud(x); if (a == null) return null;
+    var tax = x.tax_pct != null ? Number(x.tax_pct) : (TAX[x.country] || 0);
+    var fee = x.commission_pct != null ? Number(x.commission_pct) : 0.15;
+    return a * (1 - tax) * (1 - fee);
+  }
+  function salesIn(s) {
+    return data.sales.filter(function (x) {
+      if (F.hideTest && (x.test_buyer || x.sandbox || x.store === 'test')) return false;
+      if (F.platform === 'android' && x.store !== 'play_store') return false;
+      if (F.platform === 'ios' && x.store !== 'app_store') return false;
+      return inSpan(dayOf(x.purchased_at), s);
+    });
+  }
+  function revStats(list) {
+    var ok = list.filter(function (x) { return !x.refunded_at; });
+    var gross = ok.reduce(function (t, x) { return t + (aud(x) || 0); }, 0), keep = ok.reduce(function (t, x) { return t + (kept(x) || 0); }, 0);
+    return { sales: list.length, refunds: list.length - ok.length, gross: gross, keep: keep };
+  }
+  function median(a) { if (!a.length) return null; a = a.slice().sort(function (x, y) { return x - y; }); var m = Math.floor(a.length / 2); return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; }
+  function renderRevenue(s, g) {
+    var cur = salesIn(s).sort(function (a, b) { return a.purchased_at < b.purchased_at ? 1 : -1; }), st = revStats(cur), prev = F.compare ? revStats(salesIn(prevSpan(s))) : null;
+    var hidden = data.sales.filter(function (x) { return (x.test_buyer || x.sandbox || x.store === 'test') && inSpan(dayOf(x.purchased_at), s); }).length;
+    var ppl = people(), buyers = ppl.filter(function (u) { return u.plus === 'mine'; }).length, withPlus = ppl.filter(function (u) { return u.plus; }).length;
+    var linkedNow = ppl.filter(function (u) { return u.linked; }).length;
+    var lag = median(cur.filter(function (x) { return x.days_after_link != null; }).map(function (x) { return Number(x.days_after_link); }));
+    $('rev-kpis').innerHTML =
+      kpiD('Revenue', money(st.gross), 'after refunds, incl. tax', st.gross, prev && prev.gross) +
+      kpiD('You keep (est.)', money(st.keep), 'after GST and store fees', st.keep, prev && prev.keep) +
+      kpiD('Sales', st.sales, st.refunds + ' refunded', st.sales, prev && prev.sales) +
+      kpiD('Average sale', st.sales - st.refunds ? money(st.gross / (st.sales - st.refunds)) : 'n/a', 'A$4.99 list price in Australia') +
+      kpi('People with Plus', withPlus, buyers + ' bought it, ' + (withPlus - buyers) + ' through their partner') +
+      kpi('Linked people with Plus', pct(pctOf(ppl.filter(function (u) { return u.linked && u.plus; }).length, linkedNow)), 'of ' + linkedNow + ' linked now') +
+      kpi('Days from linking to buying', lag == null ? 'n/a' : lag, 'median, sales in these dates') +
+      kpi('Test purchases', hidden, F.hideTest ? 'hidden (licence testers, TestFlight, test accounts)' : 'included above');
+    var rows = bucketRows(s, g, cur.filter(function (x) { return !x.refunded_at; }), function (x) { return dayOf(x.purchased_at); }, [
+      { k: 'apple', v: function (x) { return x.store === 'app_store' ? aud(x) || 0 : 0; }, round: true },
+      { k: 'google', v: function (x) { return x.store === 'play_store' ? aud(x) || 0 : 0; }, round: true },
+      { k: 'other', v: function (x) { return x.store !== 'app_store' && x.store !== 'play_store' ? aud(x) || 0 : 0; }, round: true }]);
+    chart('c-rev', rows, [{ k: 'apple', label: 'App Store', c: '#1C1A23' }, { k: 'google', label: 'Google Play', c: '#2F6B2A' }, { k: 'other', label: 'Other', c: '#9C93A3' }], { g: g, money: true });
+    $('t-rev').textContent = money(st.gross);
+    function group(keyOf, nameOf) {
+      var m = {};
+      cur.forEach(function (x) {
+        var k = keyOf(x) || '?', r = m[k] || (m[k] = { name: nameOf(k), sales: 0, refunds: 0, local: {}, gross: 0, keep: 0 });
+        r.sales++; if (x.refunded_at) { r.refunds++; return; }
+        r.local[x.currency] = (r.local[x.currency] || 0) + Number(x.price); r.gross += aud(x) || 0; r.keep += kept(x) || 0;
+      });
+      var list = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.gross - a.gross; });
+      return '<thead><tr><th></th><th class="num">Sales</th><th class="num">Refunds</th><th class="num">Paid</th><th class="num">A$</th><th class="num">You keep</th></tr></thead><tbody>' +
+        (list.map(function (r) {
+          var local = Object.keys(r.local).map(function (c) { return c + ' ' + r.local[c].toFixed(2); }).join(', ');
+          return '<tr><td>' + esc(r.name) + '</td><td class="num">' + r.sales + '</td><td class="num">' + r.refunds + '</td><td class="num">' + esc(local) + '</td><td class="num">' + esc(money(r.gross)) + '</td><td class="num">' + esc(money(r.keep)) + '</td></tr>';
+        }).join('') || '<tr><td colspan="6" class="muted">No sales in these dates.</td></tr>') + '</tbody>';
+    }
+    var COUNTRY = { AU: 'Australia', NZ: 'New Zealand', US: 'United States', GB: 'United Kingdom', IN: 'India', CA: 'Canada', SG: 'Singapore' };
+    $('t-country').innerHTML = group(function (x) { return x.country; }, function (k) { return COUNTRY[k] || (k === '?' ? 'Unknown' : k); });
+    $('t-store').innerHTML = group(function (x) { return x.store; }, function (k) { return STORE[k] || k; });
+    $('t-sales').querySelector('tbody').innerHTML = cur.map(function (x) {
+      var notes = [x.refunded_at ? 'Refunded ' + fmtDate(x.refunded_at) : '', x.sandbox ? 'Store test' : '', x.test_buyer ? 'Test account' : '', x.estimated ? 'List price' : ''].filter(Boolean).join(' · ');
+      return '<tr><td>' + esc(fmtDate(x.purchased_at)) + '</td><td>' + esc(STORE[x.store] || x.store) + '</td><td>' + esc(x.country || '?') + '</td><td class="num">' + esc(x.currency + ' ' + Number(x.price).toFixed(2)) +
+        '</td><td class="num">' + esc(money(aud(x))) + '</td><td class="num">' + esc(money(kept(x))) + '</td><td>' + esc(notes) + '</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="muted">No sales in these dates' + (hidden ? ' (' + hidden + ' test purchase' + (hidden === 1 ? '' : 's') + ' hidden)' : '') + '.</td></tr>';
+  }
+
+  // ---------- funnel ----------
+  function funnelOf(s) {
+    var c = people().filter(function (u) { return inSpan(dayOf(u.signed_up), s); });
+    var old = c.filter(function (u) { return Date.now() - new Date(u.signed_up).getTime() >= 14 * 864e5; });
+    return { all: c, steps: [
+      { label: 'Signed up', n: c.length, of: c.length },
+      { label: 'Confirmed their email', n: c.filter(function (u) { return u.confirmed_at; }).length, of: c.length },
+      { label: 'Linked with a partner', n: c.filter(function (u) { return u.first_linked; }).length, of: c.length },
+      { label: 'Did something (check-in, hug, note)', n: c.filter(function (u) { return u.first_action; }).length, of: c.length },
+      { label: 'Came back in week 2', n: old.filter(function (u) { return (u.active_weeks || []).indexOf(1) >= 0; }).length, of: old.length, note: old.length + ' joined 14+ days ago' },
+      { label: 'Has Plus', n: c.filter(function (u) { return u.plus; }).length, of: c.length }] };
+  }
+  function renderFunnel(s) {
+    var f = funnelOf(s), p = F.compare ? funnelOf(prevSpan(s)) : null;
+    $('funnel-sub').textContent = f.all.length + ' people signed up in these dates';
+    $('funnel').innerHTML = f.steps.map(function (st, i) {
+      var share = pctOf(st.n, st.of), prevStep = i ? f.steps[i - 1] : null;
+      var stepPct = prevStep && prevStep.n ? Math.round(100 * st.n / prevStep.n) : null;
+      var before = p ? pctOf(p.steps[i].n, p.steps[i].of) : null;
+      return '<div class="row"><div><b>' + esc(st.label) + '</b>' + (st.note ? '<div class="muted" style="font-size:12px">' + esc(st.note) + '</div>' : '') + '</div>' +
+        '<div class="bar" title="' + esc(st.n + ' of ' + st.of) + '"><i style="width:' + (share || 0) + '%"></i></div>' +
+        '<div class="num"><b>' + st.n + '</b> · ' + (share == null ? 'n/a' : share + '%') + (i && stepPct != null ? '<br>' + stepPct + '% of the step before' : '') + (i ? delta(share, before, true) : '') + '</div></div>';
+    }).join('');
+  }
+
+  // ---------- retention ----------
+  function renderRetention(s) {
+    var ppl = people().filter(function (u) { return inSpan(dayOf(u.signed_up), s); }), byWeek = {};
+    ppl.forEach(function (u) { var w = bucketOf(dayOf(u.signed_up), 'week'); (byWeek[w] = byWeek[w] || []).push(u); });
+    var weeks = Object.keys(byWeek).sort().slice(-12).reverse(), N = 9, now = Date.now();
+    var head = '<thead><tr><th>Joined (week of)</th><th class="num">People</th>' + Array.from({ length: N }, function (_, k) { return '<th class="num">Wk ' + k + '</th>'; }).join('') + '</tr></thead>';
+    var body = weeks.map(function (w) {
+      var group = byWeek[w];
+      return '<tr><td>' + esc(fmtBucket(w, 'day')) + '</td><td class="num">' + group.length + '</td>' + Array.from({ length: N }, function (_, k) {
+        var eligible = group.filter(function (u) { return now - new Date(u.signed_up).getTime() >= (k + 1) * 7 * 864e5; });
+        if (!eligible.length) return '<td class="cell"></td>';
+        var v = Math.round(100 * eligible.filter(function (u) { return (u.active_weeks || []).indexOf(k) >= 0; }).length / eligible.length);
+        return '<td class="cell" style="background:rgba(194,51,77,' + (0.08 + 0.6 * v / 100).toFixed(2) + ');color:' + (v > 55 ? '#fff' : 'var(--ink)') + '" title="' + esc(eligible.length + ' people old enough') + '">' + v + '%</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    $('t-retention').innerHTML = head + '<tbody>' + (body || '<tr><td colspan="' + (N + 2) + '" class="muted">No sign-ups in these dates.</td></tr>') + '</tbody>';
+  }
+
+  // ---------- feature use ----------
+  var FEATURES = [['checkin', 'Check-ins (meal, water, sleep, mood…)'], ['custom_checkin', 'Own check-ins'], ['hug', 'Hugs'], ['nudge', 'Nudges'], ['note', 'Little notes'], ['voice_note', 'Voice notes'],
+    ['letter', 'Sealed letters (Plus)'], ['surprise', 'Surprises (Plus)'], ['hard_week', 'Hard weeks'], ['visit', 'Visit countdowns'], ['what_helps_me', 'What helps me cards'], ['feedback', 'Feedback sent']];
+  function featureTotals(s) {
+    var t = {}; data.features.forEach(function (r) { if (F.hideTest && r.test) return; if (!inSpan(r.day, s)) return; t[r.feature] = (t[r.feature] || 0) + Number(r.n); }); return t;
+  }
+  function renderFeatures(s, g) {
+    var cur = featureTotals(s), prev = F.compare ? featureTotals(prevSpan(s)) : null, total = 0;
+    Object.keys(cur).forEach(function (k) { total += cur[k]; });
+    $('t-features').innerHTML = '<thead><tr><th>Feature</th><th class="num">Times used</th><th class="num">Share</th>' + (F.compare ? '<th class="num">Before</th><th class="num">Change</th>' : '') + '</tr></thead><tbody>' +
+      FEATURES.slice().sort(function (a, b) { return (cur[b[0]] || 0) - (cur[a[0]] || 0); }).map(function (f) {
+        var n = cur[f[0]] || 0, b = prev ? prev[f[0]] || 0 : 0;
+        return '<tr><td>' + esc(f[1]) + '</td><td class="num">' + n + '</td><td class="num">' + (total ? Math.round(100 * n / total) + '%' : '') + '</td>' + (F.compare ? '<td class="num">' + b + '</td><td class="num">' + delta(n, b) + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody>';
+    var sel = $('f-feature');
+    if (!sel.options.length) sel.innerHTML = FEATURES.map(function (f) { return '<option value="' + f[0] + '">' + esc(f[1]) + '</option>'; }).join('');
+    sel.value = F.feature;
+    $('feat-g').textContent = g;
+    var rows = bucketRows(s, g, data.features.filter(function (r) { return r.feature === F.feature && !(F.hideTest && r.test); }), function (r) { return r.day; }, [{ k: 'n', v: function (r) { return Number(r.n); } }]);
+    chart('c-feature', rows, [{ k: 'n', label: (FEATURES.filter(function (f) { return f[0] === F.feature; })[0] || ['', ''])[1], c: '#5B3FA0' }], { g: g });
+  }
+
+  // ---------- activity (from admin_daily, Melbourne days) ----------
+  function renderActivity(s, g) {
+    var keys = ['signups', 'active_users', 'checkins', 'hugs', 'nudges', 'notes', 'voice_notes'].map(function (k) { return { k: k, v: function (r) { return Number(r[k]); } }; });
+    var rows = bucketRows(s, g, data.daily, function (r) { return r.day; }, keys);
+    if (g !== 'day') rows.forEach(function (r) { var daysIn = data.daily.filter(function (d) { return inSpan(d.day, s) && bucketOf(d.day, g) === r.day; }); r.active_users = daysIn.length ? Math.round(daysIn.reduce(function (t, d) { return t + Number(d.active_users); }, 0) / daysIn.length) : 0; });
+    var signups = [{ k: 'signups', label: 'Sign-ups', c: '#C2334D' }];
+    chart('c-signups', rows, signups, { g: g }); $('t-signups2').textContent = sum(rows, 'signups');
+    chart('c-active', rows, [{ k: 'active_users', label: g === 'day' ? 'People active' : 'People active (daily average)', c: '#5B3FA0' }], { g: g });
+    chart('c-checkins', rows, [{ k: 'checkins', label: 'Check-ins', c: '#2F6B2A' }], { g: g }); $('t-checkins').textContent = sum(rows, 'checkins');
+    chart('c-love', rows, [{ k: 'hugs', label: 'Hugs', c: '#C2334D' }, { k: 'nudges', label: 'Nudges', c: '#1F5A96' }, { k: 'notes', label: 'Notes', c: '#5B3FA0' }, { k: 'voice_notes', label: 'Voice notes', c: '#2F6B2A' }], { g: g });
+  }
+
+  var APPLIES = {
+    overview: 'Overview shows all-time numbers for everyone (filters don’t apply), except the sign-ups chart (last 30 days).',
+    revenue: 'Filters: dates (purchase date), platform (store), test accounts (also hides store test purchases), compare.',
+    activity: 'Filters: dates and grouping. Platform and test filters don’t apply here.',
+    funnel: 'Filters: dates (sign-up date), platform (the phone they last used), test accounts, compare.',
+    retention: 'Filters: dates (sign-up date), platform, test accounts.',
+    features: 'Filters: dates, grouping, test accounts, compare. Platform doesn’t apply.',
+    accounts: 'Filters: platform and test accounts, plus the choices next to the search box.',
+    testers: 'Last 14 days, everyone. Filters don’t apply.', reports: '', feedback: '', waitlist: ''
+  };
+  function syncFilterInputs() {
+    $('f-range').value = F.range; $('f-group').value = F.group; $('f-platform').value = F.platform;
+    $('f-hidetest').checked = !!F.hideTest; $('f-compare').checked = !!F.compare; $('f-usd').value = F.usd;
+    $('f-custom').hidden = F.range !== 'custom';
+    if (F.range === 'custom') { var s0 = span(); $('f-from').value = F.from || s0.from; $('f-to').value = F.to || s0.to; }
+  }
+  function onFilter() {
+    F.range = $('f-range').value; F.group = $('f-group').value; F.platform = $('f-platform').value;
+    F.hideTest = $('f-hidetest').checked; F.compare = $('f-compare').checked;
+    F.usd = Math.min(3, Math.max(0.5, Number($('f-usd').value) || 1.52));
+    if (F.range === 'custom') { F.from = $('f-from').value; F.to = $('f-to').value; }
+    $('f-custom').hidden = F.range !== 'custom';
+    if (F.range === 'custom' && !F.from) { var s0 = span(); $('f-from').value = F.from = addD(s0.to, -29); $('f-to').value = F.to = s0.to; }
+    saveF(); if (data.overview) render();
+  }
+  ['f-range', 'f-group', 'f-platform', 'f-hidetest', 'f-compare', 'f-from', 'f-to', 'f-usd'].forEach(function (id) { $(id).addEventListener('change', onFilter); });
+  $('f-feature').addEventListener('change', function () { F.feature = $('f-feature').value; saveF(); render(); });
+  syncFilterInputs();
+
 
   function render() {
     var o = data.overview, d = data.daily;
@@ -360,7 +673,8 @@ tbody tr:hover{background:var(--bg)}
       kpi('Love this week', o.hugs_7d + o.nudges_7d + o.notes_7d + o.voice_notes_7d, o.hugs_7d + ' hugs · ' + o.nudges_7d + ' nudges · ' + o.notes_7d + ' notes · ' + o.voice_notes_7d + ' voice') +
       kpi('Unlinks', o.unlinks_total, 'all time') +
       kpi('Reports to review', o.reports_open, o.reports_open ? 'see Reported notes' : 'all clear') +
-      kpi('Website waitlist', o.waitlist_total || 0, 'from hugli.app');
+      kpi('Website waitlist', o.waitlist_total || 0, 'from hugli.app') +
+      kpi('Plus revenue', money(revStats(data.sales.filter(function (x) { return !x.test_buyer && !x.sandbox && x.store !== 'test'; })).gross), 'all time, real sales only');
     var p = data.pairs;
     $('pairs').innerHTML =
       kpi('Pairs linked', p.pairs_ever, p.pairs_active + ' linked right now') +
@@ -368,12 +682,10 @@ tbody tr:hover{background:var(--bg)}
       kpi('14-day pair retention', pct(p.retention14_pct), p.pairs_14d_eligible ? 'of ' + p.pairs_14d_eligible + ' pairs linked 14+ days ago' : 'no pairs old enough yet') +
       kpi('Repeat hugs', p.repeat_hug_pairs_7d, 'pairs hugging on 2+ days this week') +
       kpi('Habit couples', p.habit_pairs_7d, 'both checking in on 3+ days this week');
-    var signups = [{ k: 'signups', label: 'Sign-ups', c: '#C2334D' }];
-    chart('c-signups-o', d, signups); $('t-signups').textContent = sum(d, 'signups');
-    chart('c-signups', d, signups); $('t-signups2').textContent = sum(d, 'signups');
-    chart('c-active', d, [{ k: 'active_users', label: 'People active', c: '#5B3FA0' }]);
-    chart('c-checkins', d, [{ k: 'checkins', label: 'Check-ins', c: '#2F6B2A' }]); $('t-checkins').textContent = sum(d, 'checkins');
-    chart('c-love', d, [{ k: 'hugs', label: 'Hugs', c: '#C2334D' }, { k: 'nudges', label: 'Nudges', c: '#1F5A96' }, { k: 'notes', label: 'Notes', c: '#5B3FA0' }, { k: 'voice_notes', label: 'Voice notes', c: '#2F6B2A' }]);
+    var d30 = d.slice(-30);
+    chart('c-signups-o', d30, [{ k: 'signups', label: 'Sign-ups', c: '#C2334D' }]); $('t-signups').textContent = sum(d30, 'signups');
+    var s = span(), g = grouping(s);
+    renderActivity(s, g); renderRevenue(s, g); renderFunnel(s); renderRetention(s); renderFeatures(s, g);
 
     var last14 = d.slice(-14), hit = last14.filter(function (r) { return Number(r.active_users) >= 12; }).length;
     var run = 0; for (var i = last14.length - 1; i >= 0 && Number(last14[i].active_users) >= 12; i--) run++;
@@ -409,22 +721,44 @@ tbody tr:hover{background:var(--bg)}
   }
 
   function renderAccounts() {
-    var q = $('q').value.trim().toLowerCase();
-    var rows = data.users.filter(function (u) { return !q || (u.email || '').toLowerCase().includes(q) || (u.display_name || '').toLowerCase().includes(q); });
+    var q = $('q').value.trim().toLowerCase(), sp = span();
+    var fj = $('a-joined').value, fl = $('a-linked').value, fp = $('a-plus').value, fa = $('a-active').value;
+    var rows = people().filter(function (u) {
+      if (q && !(u.email || '').toLowerCase().includes(q) && !(u.display_name || '').toLowerCase().includes(q)) return false;
+      if (fj === 'span' && !inSpan(dayOf(u.signed_up), sp)) return false;
+      if (fl && (fl === 'yes') !== !!u.linked) return false;
+      if (fp === 'yes' && !u.plus) return false; if (fp === 'mine' && u.plus !== 'mine') return false; if (fp === 'no' && u.plus) return false;
+      if (fa && (fa === 'yes') !== Number(u.checkins_7d) > 0) return false;
+      return true;
+    });
+    data.shownAccounts = rows;
     rows.sort(function (a, b) {
       var x = a[sort.k], y = b[sort.k];
       if (sort.k === 'checkins_7d') { x = Number(x); y = Number(y); }
+      if (typeof x === 'boolean') { x = x ? 1 : 0; y = y ? 1 : 0; }
       if (x == null) return 1; if (y == null) return -1;
       return (x > y ? 1 : x < y ? -1 : 0) * (sort.asc ? 1 : -1);
     });
     $('t-accounts').querySelector('tbody').innerHTML = rows.map(function (u) {
       return '<tr><td>' + esc(u.email) + '</td><td>' + esc(u.display_name || '') + '</td><td>' + esc(fmtDate(u.signed_up)) + '</td><td>' + esc(ago(u.last_sign_in)) + '</td><td>' + esc(ago(u.last_active)) + '</td>' +
-        '<td><span class="tag ' + (u.linked ? 'yes">Linked' : 'no">No') + '</span></td><td><span class="tag ' + (u.notifications_on ? 'yes">On' : 'no">Off') + '</span></td><td class="num">' + esc(u.checkins_7d) + '</td></tr>';
-    }).join('') || '<tr><td colspan="8" class="muted">No matching accounts.</td></tr>';
-    $('acc-count').textContent = rows.length + ' of ' + data.users.length + ' accounts';
+        '<td><span class="tag ' + (u.linked ? 'yes">Linked' : 'no">No') + '</span></td>' +
+        '<td>' + (u.plus ? '<span class="tag plus">' + (u.plus === 'mine' ? 'Bought' : 'Partner') + '</span>' : '') + '</td><td>' + esc(u.platform === 'ios' ? 'iPhone' : u.platform === 'android' ? 'Android' : u.platform || '') + '</td>' +
+        '<td><span class="tag ' + (u.notifications_on ? 'yes">On' : 'no">Off') + '</span></td><td class="num">' + esc(u.checkins_7d) + '</td>' +
+        '<td>' + (u.is_test ? '<span class="tag test">Test</span> ' : '') + (u.marked_test ? '<button class="linkbtn" data-test="' + esc(u.id) + '" data-on="0" type="button">Not test</button>'
+          : u.is_test ? '' : '<button class="linkbtn" data-test="' + esc(u.id) + '" data-on="1" type="button">Mark test</button>') + '</td></tr>';
+    }).join('') || '<tr><td colspan="11" class="muted">No matching accounts.</td></tr>';
+    $('acc-count').textContent = rows.length + ' of ' + data.users.length + ' accounts' + (F.hideTest ? ' (test accounts hidden)' : '') + '. Test accounts: e2e/demo/review/admin accounts automatically, plus any you mark.';
     document.querySelectorAll('#t-accounts th').forEach(function (th) { th.classList.toggle('sorted', th.dataset.k === sort.k); th.classList.toggle('asc', th.dataset.k === sort.k && sort.asc); });
   }
   $('q').addEventListener('input', renderAccounts);
+  ['a-joined', 'a-linked', 'a-plus', 'a-active'].forEach(function (id) { $(id).addEventListener('change', renderAccounts); });
+  $('t-accounts').addEventListener('click', async function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-test'); if (!id) return;
+    e.target.disabled = true;
+    var r = await sb.rpc('admin_mark_test', { p_user: id, p_test: e.target.getAttribute('data-on') === '1' });
+    if (r.error) { alert('Could not update: ' + r.error.message); e.target.disabled = false; return; }
+    load();
+  });
   document.querySelectorAll('#t-accounts th').forEach(function (th) {
     th.addEventListener('click', function () { sort = { k: th.dataset.k, asc: sort.k === th.dataset.k ? !sort.asc : false }; renderAccounts(); });
   });
@@ -453,20 +787,26 @@ tbody tr:hover{background:var(--bg)}
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
   $('b-csv-accounts').addEventListener('click', function () {
-    csv('hugli-accounts', ['Email', 'Name', 'Joined', 'Last sign-in', 'Last check-in', 'Linked', 'Notifications on', 'Check-ins (7 days)'],
-      data.users.map(function (u) { return [u.email, u.display_name, u.signed_up, u.last_sign_in, u.last_active, u.linked ? 'yes' : 'no', u.notifications_on ? 'yes' : 'no', u.checkins_7d]; }));
+    csv('hugli-accounts', ['Email', 'Name', 'Joined', 'Email confirmed', 'Last sign-in', 'Last check-in', 'Linked', 'First linked', 'Plus', 'Phone', 'Notifications on', 'Check-ins (7 days)', 'Test account'],
+      (data.shownAccounts || data.users).map(function (u) { return [u.email, u.display_name, u.signed_up, u.confirmed_at, u.last_sign_in, u.last_active, u.linked ? 'yes' : 'no', u.first_linked, u.plus || '', u.platform || '', u.notifications_on ? 'yes' : 'no', u.checkins_7d, u.is_test ? 'yes' : 'no']; }));
+  });
+  $('b-csv-sales').addEventListener('click', function () {
+    csv('hugli-sales', ['Date', 'Store', 'Country', 'Currency', 'Paid', 'A$ (est.)', 'You keep A$ (est.)', 'Refunded', 'Store test', 'Test account', 'List price (estimated)'],
+      salesIn(span()).map(function (x) { var a = aud(x), k = kept(x); return [x.purchased_at, STORE[x.store] || x.store, x.country, x.currency, x.price, a == null ? '' : a.toFixed(2), k == null ? '' : k.toFixed(2), x.refunded_at || '', x.sandbox ? 'yes' : '', x.test_buyer ? 'yes' : '', x.estimated ? 'yes' : '']; }));
   });
   $('b-csv-waitlist').addEventListener('click', function () {
     csv('hugli-waitlist', ['Email', 'Joined'], data.waitlist.map(function (w) { return [w.email, w.joined]; }));
   });
 
   // ---------- navigation ----------
-  var titles = { overview: 'Overview', activity: 'Activity', accounts: 'Accounts', testers: 'Testers', reports: 'Reported notes', feedback: 'Feedback', waitlist: 'Waitlist' };
+  var titles = { overview: 'Overview', revenue: 'Revenue', activity: 'Activity', funnel: 'Funnel', retention: 'Retention', features: 'Feature use', accounts: 'Accounts', testers: 'Testers', reports: 'Reported notes', feedback: 'Feedback', waitlist: 'Waitlist' };
   function nav() {
     var s = (location.hash || '#overview').slice(1); if (!titles[s]) s = 'overview';
     document.querySelectorAll('main section').forEach(function (el) { el.classList.toggle('on', el.id === 's-' + s); });
     document.querySelectorAll('aside a').forEach(function (a) { a.classList.toggle('on', a.dataset.s === s); });
     $('title').textContent = titles[s];
+    $('filters').hidden = !APPLIES[s] || s === 'overview' || s === 'testers';
+    $('f-applies').textContent = APPLIES[s] || ''; $('f-applies').hidden = !APPLIES[s];
     redraw();
   }
   window.addEventListener('hashchange', nav); nav();
