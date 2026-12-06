@@ -206,11 +206,12 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
       <div class="charts" style="margin-top:18px">
         <div class="panel"><h2>By country</h2><div class="tablewrap" style="margin-top:10px"><table id="t-country"></table></div></div>
         <div class="panel"><h2>By store</h2><div class="tablewrap" style="margin-top:10px"><table id="t-store"></table></div></div>
+        <div class="panel"><h2>By plan</h2><div class="tablewrap" style="margin-top:10px"><table id="t-plan"></table></div></div>
       </div>
       <div class="panel">
         <div class="head"><h2>Sales</h2><div class="tools"><label class="muted" style="font-size:14px">A$ per US$ <input type="number" id="f-usd" step="0.01" min="0.5" max="3" style="width:90px"></label><button class="btn ghost small" id="b-csv-sales" type="button">Export CSV</button></div></div>
         <div class="tablewrap"><table id="t-sales"><thead><tr><th>Date</th><th>Store</th><th>Country</th><th class="num">Paid</th><th class="num">A$</th><th class="num">You keep (est.)</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
-        <p class="note">Anonymous sales ledger: no names or emails, and it stays when an account is deleted (tax records). "You keep" = price minus GST/VAT minus the store fee (15%), before income tax. Prices come from RevenueCat; "list price" means the store didn't send one, so the country's list price (A$4.99 / NZ$5.99) is used. Other currencies are converted with the A$ per US$ rate above. For exact payouts, use RevenueCat, App Store Connect and Play Console.</p>
+        <p class="note">Anonymous sales ledger: no names or emails, and it stays when an account is deleted (tax records). "You keep" = price minus GST/VAT minus the store fee (15%), before income tax. Prices come from RevenueCat; "list price" means the store didn't send one, so the country's list price for that plan is used (lifetime A$4.99 / NZ$5.99 before 0.6; monthly A$5.99, yearly A$39.99, lifetime A$99.99 or the founding A$69.99 after). Each renewal of a subscription is its own sale; free trials are not sales. Other currencies are converted with the A$ per US$ rate above. For exact payouts, use RevenueCat, App Store Connect and Play Console.</p>
       </div>
     </section>
 
@@ -555,6 +556,9 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     var COUNTRY = { AU: 'Australia', NZ: 'New Zealand', US: 'United States', GB: 'United Kingdom', IN: 'India', CA: 'Canada', SG: 'Singapore' };
     $('t-country').innerHTML = group(function (x) { return x.country; }, function (k) { return COUNTRY[k] || (k === '?' ? 'Unknown' : k); });
     $('t-store').innerHTML = group(function (x) { return x.store; }, function (k) { return STORE[k] || k; });
+    // 0.6: one sale per paid period; Play sends "product:baseplan", so only the part before ":" names the plan
+    var PLAN = { hugli_plus: 'Lifetime', hugli_plus_yearly: 'Yearly', hugli_plus_monthly: 'Monthly' };
+    $('t-plan').innerHTML = group(function (x) { return String(x.product_id || '').split(':')[0]; }, function (k) { return PLAN[k] || k; });
     $('t-sales').querySelector('tbody').innerHTML = cur.map(function (x) {
       var notes = [x.refunded_at ? 'Refunded ' + fmtDate(x.refunded_at) : '', x.sandbox ? 'Store test' : '', x.test_buyer ? 'Test account' : '', x.estimated ? 'List price' : ''].filter(Boolean).join(' · ');
       return '<tr><td>' + esc(fmtDate(x.purchased_at)) + '</td><td>' + esc(STORE[x.store] || x.store) + '</td><td>' + esc(x.country || '?') + '</td><td class="num">' + esc(x.currency + ' ' + Number(x.price).toFixed(2)) +
