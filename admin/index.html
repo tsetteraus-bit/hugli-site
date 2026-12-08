@@ -209,6 +209,12 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
         <div class="panel"><h2>By plan</h2><div class="tablewrap" style="margin-top:10px"><table id="t-plan"></table></div></div>
       </div>
       <div class="panel">
+        <div class="head"><h2>Subscriptions</h2><span class="muted">right now, plus trials and endings in these dates</span></div>
+        <div class="cards" id="sub-kpis"></div>
+        <div class="tablewrap" style="margin-top:10px"><table id="t-subs"></table></div>
+        <p class="note">One row per person and plan, no names or emails. "Paying" = an active monthly or yearly plan past its free week. "Auto-renew off" = cancelled in the store but still has Plus until the period ends. Monthly revenue (MRR) is an estimate at the Australian list price (A$5.99 a month; A$39.99 a year ÷ 12), before GST and store fees. "Trial → paid": free weeks that started in these dates and have finished; paid = the first year was charged. "Ended" = expired or refunded in these dates. Lifetime purchases never renew and are counted separately.</p>
+      </div>
+      <div class="panel">
         <div class="head"><h2>Sales</h2><div class="tools"><label class="muted" style="font-size:14px">A$ per US$ <input type="number" id="f-usd" step="0.01" min="0.5" max="3" style="width:90px"></label><button class="btn ghost small" id="b-csv-sales" type="button">Export CSV</button></div></div>
         <div class="tablewrap"><table id="t-sales"><thead><tr><th>Date</th><th>Store</th><th>Country</th><th class="num">Paid</th><th class="num">A$</th><th class="num">You keep (est.)</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
         <p class="note">Anonymous sales ledger: no names or emails, and it stays when an account is deleted (tax records). "You keep" = price minus GST/VAT minus the store fee (15%), before income tax. Prices come from RevenueCat; "list price" means the store didn't send one, so the country's list price for that plan is used (lifetime A$4.99 / NZ$5.99 before 0.6; monthly A$5.99, yearly A$39.99, lifetime A$99.99 or the founding A$69.99 after). Each renewal of a subscription is its own sale; free trials are not sales. Other currencies are converted with the A$ per US$ rate above. For exact payouts, use RevenueCat, App Store Connect and Play Console.</p>
@@ -390,10 +396,10 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
   // ---------- data ----------
   async function load() {
     $('updated').textContent = 'Loading…'; growthCache = {};
-    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_accounts'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 365 }), sb.rpc('admin_pairs'), sb.rpc('admin_feedback', { p_limit: 200 }), sb.rpc('admin_sales'), sb.rpc('admin_features', { p_days: 1100 })]);
+    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_accounts'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 365 }), sb.rpc('admin_pairs'), sb.rpc('admin_feedback', { p_limit: 200 }), sb.rpc('admin_sales'), sb.rpc('admin_features', { p_days: 1100 }), sb.rpc('admin_subscriptions')]);
     var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
     if (err) { if (/Two-step|Not allowed/.test(err.message)) return route(); $('updated').textContent = 'Could not load: ' + err.message; return; }
-    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data; data.feedback = res[6].data || []; data.sales = res[7].data || []; data.features = res[8].data || [];
+    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data; data.feedback = res[6].data || []; data.sales = res[7].data || []; data.features = res[8].data || []; data.subs = res[9].data || [];
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
     render();
   }
@@ -566,6 +572,47 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     }).join('') || '<tr><td colspan="7" class="muted">No sales in these dates' + (hidden ? ' (' + hidden + ' test purchase' + (hidden === 1 ? '' : 's') + ' hidden)' : '') + '.</td></tr>';
   }
 
+  // ---------- subscriptions (migration 038: admin_subscriptions, no user ids) ----------
+  var SUB_PRICE = { monthly: 5.99, yearly: 39.99 / 12 };
+  function renderSubs(s) {
+    var now = Date.now(), t = function (v) { return v ? new Date(v).getTime() : null; };
+    var rows = (data.subs || []).filter(function (x) {
+      if (F.hideTest && (x.test || x.sandbox || x.store === 'test')) return false;
+      if (F.platform === 'android' && x.store !== 'play_store') return false;
+      if (F.platform === 'ios' && x.store !== 'app_store') return false;
+      return true;
+    });
+    var active = function (x) { return !x.revoked_at && (x.expires_at == null || t(x.expires_at) > now); };
+    var ended = function (x) { var e = x.revoked_at || (x.expires_at && t(x.expires_at) <= now ? x.expires_at : null); return e && inSpan(dayOf(e), s); };
+    function stats(list) {
+      var a = list.filter(active), paying = a.filter(function (x) { return !x.in_trial; });
+      return { active: a.length, trial: a.filter(function (x) { return x.in_trial; }).length, paying: paying.length,
+        off: a.filter(function (x) { return x.will_renew === false; }).length,
+        soon: a.filter(function (x) { return x.will_renew && t(x.expires_at) - now <= 7 * 864e5; }).length,
+        ended: list.filter(ended).length,
+        mrr: paying.reduce(function (m, x) { return m + (SUB_PRICE[x.plan] || 0); }, 0) };
+    }
+    var subs = rows.filter(function (x) { return x.plan !== 'lifetime'; }), all = stats(subs);
+    var lifetime = rows.filter(function (x) { return x.plan === 'lifetime' && active(x); }).length;
+    var trials = subs.filter(function (x) { return x.trial_started_at && inSpan(dayOf(x.trial_started_at), s); });
+    var done = trials.filter(function (x) { return !x.in_trial || !active(x); });
+    var paid = done.filter(function (x) { return !x.revoked_at && t(x.expires_at) > t(x.trial_started_at) + 8 * 864e5; });
+    $('sub-kpis').innerHTML =
+      kpi('Active subscribers', all.active, all.paying + ' paying, ' + all.trial + ' in a free week') +
+      kpi('Monthly revenue (est.)', money(all.mrr), money(all.mrr * 12) + ' a year at this rate') +
+      kpi('Trial → paid', done.length ? pct(pctOf(paid.length, done.length)) : 'n/a', paid.length + ' of ' + done.length + ' finished trials' + (trials.length > done.length ? ', ' + (trials.length - done.length) + ' still in their free week' : '')) +
+      kpi('Auto-renew off', all.off, 'cancelled, Plus until the period ends') +
+      kpi('Renewing in 7 days', all.soon, 'auto-renew on') +
+      kpi('Ended', all.ended, 'expired or refunded in these dates') +
+      kpi('Lifetime owners', lifetime, 'paid once, never renews');
+    var PLANS = [['monthly', 'Monthly'], ['yearly', 'Yearly']];
+    $('t-subs').innerHTML = '<thead><tr><th>Plan</th><th class="num">Active</th><th class="num">In free week</th><th class="num">Paying</th><th class="num">Auto-renew off</th><th class="num">Ended (dates)</th><th class="num">MRR (est.)</th></tr></thead><tbody>' +
+      PLANS.map(function (p) {
+        var x = stats(subs.filter(function (r) { return r.plan === p[0]; }));
+        return '<tr><td>' + p[1] + '</td><td class="num">' + x.active + '</td><td class="num">' + x.trial + '</td><td class="num">' + x.paying + '</td><td class="num">' + x.off + '</td><td class="num">' + x.ended + '</td><td class="num">' + esc(money(x.mrr)) + '</td></tr>';
+      }).join('') + '<tr><td><b>All</b></td><td class="num"><b>' + all.active + '</b></td><td class="num">' + all.trial + '</td><td class="num">' + all.paying + '</td><td class="num">' + all.off + '</td><td class="num">' + all.ended + '</td><td class="num"><b>' + esc(money(all.mrr)) + '</b></td></tr></tbody>';
+  }
+
   // ---------- funnel ----------
   function funnelOf(s) {
     var c = people().filter(function (u) { return inSpan(dayOf(u.signed_up), s); });
@@ -731,7 +778,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     var d30 = d.slice(-30);
     chart('c-signups-o', d30, [{ k: 'signups', label: 'Sign-ups', c: '#C2334D' }]); $('t-signups').textContent = sum(d30, 'signups');
     var s = span(), g = grouping(s);
-    renderActivity(s, g); renderRevenue(s, g); renderFunnel(s); renderRetention(s); renderFeatures(s, g); renderGrowth(s, g);
+    renderActivity(s, g); renderRevenue(s, g); renderSubs(s); renderFunnel(s); renderRetention(s); renderFeatures(s, g); renderGrowth(s, g);
 
     var last14 = d.slice(-14), hit = last14.filter(function (r) { return Number(r.active_users) >= 12; }).length;
     var run = 0; for (var i = last14.length - 1; i >= 0 && Number(last14[i].active_users) >= 12; i--) run++;
