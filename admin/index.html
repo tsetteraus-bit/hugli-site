@@ -77,6 +77,7 @@ tbody tr:hover{background:var(--bg)}
 .tablewrap{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:14px}
 .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600}
 .tag.yes{background:var(--green-soft);color:var(--green)}.tag.no{background:#F4F1F5;color:var(--muted)}
+.tag.warn{background:var(--amber-soft);color:var(--amber)}.tag.bad{background:var(--rose-soft);color:var(--rose-dark)}
 .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .tools input{width:260px}
 .report{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px;display:grid;gap:6px}
@@ -90,6 +91,7 @@ tbody tr:hover{background:var(--bg)}
 .filters label{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--muted)}
 .filters label.check{font-weight:500;color:var(--ink);cursor:pointer}
 select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border:1px solid var(--border);border-radius:10px;background:#fff;color:var(--ink);font:inherit}
+.filters[hidden]{display:none}
 .applies{font-size:13px;color:var(--muted);margin:0 0 18px}
 .delta{font-size:13px;font-weight:600;margin-left:6px}.delta.up{color:var(--green)}.delta.down{color:var(--rose-dark)}.delta.same{color:var(--muted)}
 .funnel{display:grid;gap:10px;margin-top:8px}
@@ -172,6 +174,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     <a href="#reports" data-s="reports">Reported notes <span class="pill" id="n-reports" hidden></span></a>
     <a href="#feedback" data-s="feedback">Feedback <span class="pill" id="n-feedback" hidden></span></a>
     <a href="#waitlist" data-s="waitlist">Waitlist <span class="pill" id="n-waitlist"></span></a>
+    <a href="#health" data-s="health">Health <span class="pill" id="n-health" hidden></span></a>
     <div class="foot">
       <span>Accounts and counts only. Nobody's check-ins, notes, voice notes or pictures.</span>
       <button class="btn ghost small" id="b-out2" type="button">Sign out</button>
@@ -310,6 +313,23 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
         <div class="tablewrap"><table id="t-waitlist"><thead><tr><th>Email</th><th>Joined</th></tr></thead><tbody></tbody></table></div>
       </div>
     </section>
+    <section id="s-health">
+      <div class="cards" id="health-kpis"></div>
+      <div class="panel">
+        <div class="head"><h2>Background jobs</h2><span class="muted">the timers that send alerts and tidy up</span></div>
+        <div class="tablewrap"><table id="t-jobs"></table></div>
+        <p class="note">"Late" = no run for more than twice its interval. Times are on this computer's clock. A failed run shows the database's error message (never anyone's content).</p>
+      </div>
+      <div class="panel chart"><div class="head"><h2>Push calls per day, last 14 days</h2><span class="total" id="t-calls"></span></div><div id="c-calls"></div>
+        <div class="legend"><span><i style="background:var(--green)"></i>Answered</span><span><i style="background:#D08A2E"></i>No answer in 5 s</span><span><i style="background:var(--rose)"></i>Failed</span><span><i style="background:#9C93A3"></i>Unknown</span></div></div>
+      <div class="panel"><h2>By type, last 14 days</h2><div class="tablewrap" style="margin-top:10px"><table id="t-calltypes"></table></div></div>
+      <div class="panel"><div class="head"><h2>Recent problems</h2><span class="muted">the last 25</span></div><div class="tablewrap"><table id="t-problems"></table></div></div>
+      <div class="panel">
+        <div class="head"><h2>App crashes</h2><a class="btn ghost small" href="https://hugli.sentry.io/issues/?project=4512534976921680" target="_blank" rel="noopener noreferrer">Open Sentry</a></div>
+        <p class="muted">Crashes and app errors are in Sentry (EU), which also emails you about new problems. They are not copied here.</p>
+      </div>
+      <p class="note">A "push call" is the database asking the notify function to send something (a hug, a note, a missed-lunch check, letters that are ready…). Only its type and result are kept here, for 30 days: never who, never what. "No answer in 5 s" means the database stopped waiting; the function usually still finishes and sends. "Pushes sent" counts phones the push service accepted; the push service's own delivery to the phone isn't visible here. Checked every 10 minutes.</p>
+    </section>
   </main>
 </div>
 
@@ -402,6 +422,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data; data.feedback = res[6].data || []; data.sales = res[7].data || []; data.features = res[8].data || []; data.subs = res[9].data || [];
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
     render();
+    loadHealth();
   }
   $('b-refresh').addEventListener('click', load);
 
@@ -613,6 +634,71 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
       }).join('') + '<tr><td><b>All</b></td><td class="num"><b>' + all.active + '</b></td><td class="num">' + all.trial + '</td><td class="num">' + all.paying + '</td><td class="num">' + all.off + '</td><td class="num">' + all.ended + '</td><td class="num"><b>' + esc(money(all.mrr)) + '</b></td></tr></tbody>';
   }
 
+  // ---------- health (migration 040: admin_health; types and results only, never who or what) ----------
+  var JOBS = { 'tendr-missed-lunch': 'Missed-lunch alerts', 'tendr-plus-due': 'Letters and surprises ready', 'tendr-voice-cleanup': 'Delete old voice notes and unused files',
+    'tendr-referral-rewards': 'Invite rewards (heart scarves)', 'tendr-us-purge': 'Tidy up: question answers after unlinking', 'tendr-together-purge': 'Tidy up: Together after unlinking',
+    'tendr-reactions-purge': 'Tidy up: reactions after 14 days', 'tendr-weather-purge': 'Tidy up: weather cache', 'tendr-health-sweep': 'Health check (this page)' };
+  var KINDS = { love: 'Hug or nudge', note: 'Little note', note_liked: 'Note loved', voice: 'Voice note', reaction: 'Reaction', letter: 'Sealed letter', checkin: 'Moment (up, asleep, ate)',
+    missed_lunch: 'Missed-lunch check', plus_due: 'Letters/surprises ready check', cleanup_voice: 'Voice-note clean-up', delete_voice: 'Voice note deleted', unknown: 'Other' };
+  function jobState(j) {
+    if (!j.active) return ['Paused', 'warn'];
+    if (!j.last_run) return ['Not run yet', 'warn'];
+    if (j.last_status === 'failed') return ['Failed', 'bad'];
+    if (j.every_min && Date.now() - new Date(j.last_run).getTime() > (2 * j.every_min + 5) * 60000) return ['Late', 'bad'];
+    if (j.last_status && j.last_status !== 'succeeded') return [j.last_status === 'running' ? 'Running' : j.last_status, 'warn'];
+    return ['On time', 'yes'];
+  }
+  async function loadHealth() {
+    var r = await sb.rpc('admin_health');
+    if (r.error) {
+      data.health = null;
+      $('health-kpis').innerHTML = kpi('Health', 'n/a', /admin_health/.test(r.error.message) ? 'not set up yet (migration 040)' : 'could not load: ' + r.error.message);
+      return;
+    }
+    data.health = r.data; renderHealth();
+  }
+  function renderHealth() {
+    var h = data.health; if (!h) return;
+    var jobs = h.jobs || [], calls = h.calls || [], w = h.waiting || {};
+    var bad = jobs.filter(function (j) { return jobState(j)[1] !== 'yes'; });
+    var day = function (d) { return ymd(new Date(d + 'T12:00:00')); };
+    var today = ymd(new Date()), from = addD(today, -13);
+    var recent = calls.filter(function (c) { return day(c.day) >= from; });
+    var last24 = (h.recent_failures || []).filter(function (f) { return Date.now() - new Date(f.at).getTime() < 864e5; });
+    var tot = function (list, k) { return list.reduce(function (s, c) { return s + Number(c[k] || 0); }, 0); };
+    var todayRows = calls.filter(function (c) { return day(c.day) === today; });
+    var waiting = Number(w.requests_queued || 0) + Number(w.calls_unchecked || 0) + Number(w.letters_late || 0) + Number(w.surprises_late || 0);
+    var failed24 = last24.filter(function (f) { return f.outcome !== 'timeout'; }).length, slow24 = last24.length - failed24;
+    $('health-kpis').innerHTML =
+      kpi('Background jobs', bad.length ? bad.length + ' need a look' : 'All on time', jobs.length + ' jobs, ' + jobs.reduce(function (s, j) { return s + Number(j.failed_24h); }, 0) + ' failed runs in 24 h') +
+      kpi('Push problems, 24 h', last24.length, failed24 + ' failed · ' + slow24 + ' no answer in 5 s') +
+      kpi('Pushes sent today', tot(todayRows, 'sent'), tot(todayRows, 'ok') + ' calls answered today (Melbourne day)') +
+      kpi('Waiting', waiting, waiting ? (w.requests_queued + ' queued · ' + w.calls_unchecked + ' unchecked · ' + (Number(w.letters_late) + Number(w.surprises_late)) + ' letters/surprises late') : 'nothing piling up') +
+      kpi('Phones that can get pushes', w.push_tokens, 'registered push tokens');
+    var flag = bad.length + (failed24 ? 1 : 0) + (Number(w.letters_late) + Number(w.surprises_late) ? 1 : 0);
+    $('n-health').textContent = '!'; $('n-health').hidden = !flag;
+    $('t-jobs').innerHTML = '<thead><tr><th>Job</th><th>Runs</th><th>Last run</th><th>Status</th><th class="num">Runs, 24 h</th><th class="num">Failed, 24 h</th><th>Last failure</th></tr></thead><tbody>' +
+      jobs.map(function (j) {
+        var st = jobState(j);
+        return '<tr><td><b>' + esc(JOBS[j.name] || j.name) + '</b><div class="muted" style="font-size:12px">' + esc(j.name) + '</div></td><td>' + esc(j.every_min ? (j.every_min < 60 ? 'every ' + j.every_min + ' min' : j.every_min === 60 ? 'hourly' : 'every ' + (j.every_min / 60) + ' h') : j.schedule) + '</td><td title="' + esc(j.last_run ? new Date(j.last_run).toLocaleString('en-AU') : '') + '">' + esc(ago(j.last_run)) + '</td><td><span class="tag ' + st[1] + '">' + esc(st[0]) + '</span>' + (j.last_message ? '<div class="muted" style="font-size:12px;white-space:normal;max-width:320px">' + esc(j.last_message) + '</div>' : '') + '</td><td class="num">' + esc(j.runs_24h) + '</td><td class="num">' + esc(j.failed_24h) + '</td><td>' + esc(j.last_failed ? ago(j.last_failed) : 'none') + '</td></tr>';
+      }).join('') + '</tbody>';
+    var rows = []; for (var i = 0; i < 14; i++) { var d0 = addD(from, i); rows.push({ day: d0, ok: 0, timeout: 0, failed: 0, unknown: 0 }); }
+    recent.forEach(function (c) { var row = rows[nDays(from, day(c.day)) - 1]; if (row) ['ok', 'timeout', 'failed', 'unknown'].forEach(function (k) { row[k] += Number(c[k] || 0); }); });
+    chart('c-calls', rows, [{ k: 'ok', label: 'Answered', c: '#2F6B2A' }, { k: 'timeout', label: 'No answer in 5 s', c: '#D08A2E' }, { k: 'failed', label: 'Failed', c: '#C2334D' }, { k: 'unknown', label: 'Unknown', c: '#9C93A3' }], { g: 'day' });
+    var answered = tot(recent, 'ok'), all = answered + tot(recent, 'timeout') + tot(recent, 'failed') + tot(recent, 'unknown');
+    $('t-calls').textContent = all ? Math.round(100 * answered / all) + '% answered' : 'no calls yet';
+    var by = {}; recent.forEach(function (c) { var b = by[c.kind] || (by[c.kind] = { ok: 0, timeout: 0, failed: 0, unknown: 0, sent: 0 }); ['ok', 'timeout', 'failed', 'unknown', 'sent'].forEach(function (k) { b[k] += Number(c[k] || 0); }); });
+    var kinds = Object.keys(by).sort(function (a, b) { var A = by[a], B = by[b]; return (B.ok + B.timeout + B.failed + B.unknown) - (A.ok + A.timeout + A.failed + A.unknown); });
+    $('t-calltypes').innerHTML = '<thead><tr><th>Type</th><th class="num">Calls</th><th class="num">Answered</th><th class="num">No answer in 5 s</th><th class="num">Failed</th><th class="num">Pushes sent</th></tr></thead><tbody>' +
+      (kinds.length ? kinds.map(function (k) { var b = by[k]; return '<tr><td>' + esc(KINDS[k] || k) + '</td><td class="num">' + (b.ok + b.timeout + b.failed + b.unknown) + '</td><td class="num">' + b.ok + '</td><td class="num">' + b.timeout + '</td><td class="num">' + (b.failed + b.unknown) + '</td><td class="num">' + b.sent + '</td></tr>'; }).join('')
+        : '<tr><td colspan="6" class="muted">Nothing logged yet. Calls are logged from the moment migration 040 is applied.</td></tr>') + '</tbody>';
+    var OUT = { timeout: ['No answer in 5 s', 'warn'], http_error: ['Failed', 'bad'], error: ['Failed', 'bad'], unknown: ['Unknown', 'no'] };
+    $('t-problems').innerHTML = '<thead><tr><th>When</th><th>Type</th><th>Result</th><th>Detail</th></tr></thead><tbody>' +
+      ((h.recent_failures || []).length ? h.recent_failures.map(function (f) { var o = OUT[f.outcome] || [f.outcome, 'no'];
+        return '<tr><td title="' + esc(new Date(f.at).toLocaleString('en-AU')) + '">' + esc(ago(f.at)) + '</td><td>' + esc(KINDS[f.kind] || f.kind) + '</td><td><span class="tag ' + o[1] + '">' + esc(o[0]) + (f.status_code ? ' · ' + esc(f.status_code) : '') + '</span></td><td style="white-space:normal;min-width:260px">' + esc(f.detail || '') + '</td></tr>'; }).join('')
+        : '<tr><td colspan="4" class="muted">No problems logged.</td></tr>') + '</tbody>';
+  }
+
   // ---------- funnel ----------
   function funnelOf(s) {
     var c = people().filter(function (u) { return inSpan(dayOf(u.signed_up), s); });
@@ -729,7 +815,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     features: 'Filters: dates, grouping, test accounts, compare. Platform doesn’t apply.',
     growth: 'Filters: dates (counted back from today) and grouping; test accounts for the chart. Platform doesn’t apply.',
     accounts: 'Filters: platform and test accounts, plus the choices next to the search box.',
-    testers: 'Last 14 days, everyone. Filters don’t apply.', reports: '', feedback: '', waitlist: ''
+    testers: 'Last 14 days, everyone. Filters don’t apply.', reports: '', feedback: '', waitlist: '', health: ''
   };
   function syncFilterInputs() {
     $('f-range').value = F.range; $('f-group').value = F.group; $('f-platform').value = F.platform;
@@ -892,7 +978,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
   });
 
   // ---------- navigation ----------
-  var titles = { overview: 'Overview', revenue: 'Revenue', activity: 'Activity', funnel: 'Funnel', retention: 'Retention', features: 'Feature use', accounts: 'Accounts', testers: 'Testers', reports: 'Reported notes', feedback: 'Feedback', waitlist: 'Waitlist' };
+  var titles = { overview: 'Overview', revenue: 'Revenue', activity: 'Activity', funnel: 'Funnel', retention: 'Retention', features: 'Feature use', growth: 'Growth', accounts: 'Accounts', testers: 'Testers', reports: 'Reported notes', feedback: 'Feedback', waitlist: 'Waitlist', health: 'Health' };
   function nav() {
     var s = (location.hash || '#overview').slice(1); if (!titles[s]) s = 'overview';
     document.querySelectorAll('main section').forEach(function (el) { el.classList.toggle('on', el.id === 's-' + s); });
