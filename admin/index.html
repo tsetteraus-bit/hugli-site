@@ -215,12 +215,12 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
         <div class="head"><h2>Subscriptions</h2><span class="muted">right now, plus trials and endings in these dates</span></div>
         <div class="cards" id="sub-kpis"></div>
         <div class="tablewrap" style="margin-top:10px"><table id="t-subs"></table></div>
-        <p class="note">One row per person and plan, no names or emails. "Paying" = an active monthly or yearly plan past its free week. "Auto-renew off" = cancelled in the store but still has Plus until the period ends. Monthly revenue (MRR) is an estimate at the Australian list price (A$5.99 a month; A$39.99 a year ÷ 12), before GST and store fees. "Trial → paid": free weeks that started in these dates and have finished; paid = the first year was charged. "Ended" = expired or refunded in these dates. Lifetime purchases never renew and are counted separately.</p>
+        <p class="note">One row per person and plan, no names or emails. "Paying" = an active monthly or yearly plan past its free week. "Auto-renew off" = cancelled in the store but still has Plus until the period ends. Monthly revenue (MRR) is an estimate at the Australian list price (A$9.99 a month; A$59.99 a year ÷ 12; A$5.99 / A$39.99 before 0.6.4), before GST and store fees. "Trial → paid": free weeks that started in these dates and have finished; paid = the first year was charged. "Ended" = expired or refunded in these dates. Lifetime purchases never renew and are counted separately.</p>
       </div>
       <div class="panel">
         <div class="head"><h2>Sales</h2><div class="tools"><label class="muted" style="font-size:14px">A$ per US$ <input type="number" id="f-usd" step="0.01" min="0.5" max="3" style="width:90px"></label><button class="btn ghost small" id="b-csv-sales" type="button">Export CSV</button></div></div>
         <div class="tablewrap"><table id="t-sales"><thead><tr><th>Date</th><th>Store</th><th>Country</th><th class="num">Paid</th><th class="num">A$</th><th class="num">You keep (est.)</th><th>Notes</th></tr></thead><tbody></tbody></table></div>
-        <p class="note">Anonymous sales ledger: no names or emails, and it stays when an account is deleted (tax records). "You keep" = price minus GST/VAT minus the store fee (15%), before income tax. Prices come from RevenueCat; "list price" means the store didn't send one, so the country's list price for that plan is used (lifetime A$4.99 / NZ$5.99 before 0.6; monthly A$5.99, yearly A$39.99, lifetime A$99.99 or the founding A$69.99 after). Each renewal of a subscription is its own sale; free trials are not sales. Other currencies are converted with the A$ per US$ rate above. For exact payouts, use RevenueCat, App Store Connect and Play Console.</p>
+        <p class="note">Anonymous sales ledger: no names or emails, and it stays when an account is deleted (tax records). "You keep" = price minus GST/VAT minus the store fee (15%), before income tax. Prices come from RevenueCat; "list price" means the store didn't send one, so the country's list price for that plan is used (lifetime A$4.99 / NZ$5.99 before 0.6; monthly A$5.99, yearly A$39.99, lifetime A$99.99 or the founding A$69.99 in 0.6.0-0.6.3; monthly A$9.99, yearly A$59.99, lifetime A$149.99 or the founding A$99.99 from 0.6.4). Each renewal of a subscription is its own sale; free trials are not sales. Other currencies are converted with the A$ per US$ rate above. For exact payouts, use RevenueCat, App Store Connect and Play Console.</p>
       </div>
     </section>
 
@@ -594,7 +594,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
   }
 
   // ---------- subscriptions (migration 038: admin_subscriptions, no user ids) ----------
-  var SUB_PRICE = { monthly: 5.99, yearly: 39.99 / 12 };
+  var SUB_PRICE = { monthly: 9.99, yearly: 59.99 / 12 };
   function renderSubs(s) {
     var now = Date.now(), t = function (v) { return v ? new Date(v).getTime() : null; };
     var rows = (data.subs || []).filter(function (x) {
