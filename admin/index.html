@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://fpginklvarnmxoqtpzww.supabase.co wss://fpginklvarnmxoqtpzww.supabase.co; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src https://fpginklvarnmxoqtpzww.supabase.co wss://fpginklvarnmxoqtpzww.supabase.co; base-uri 'none'; form-action 'none'">
 <title>Hugli admin</title>
 <link rel="icon" href="/mochi.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Inter:wght@400;500;600&display=swap">
@@ -83,6 +83,7 @@ tbody tr:hover{background:var(--bg)}
 .report{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px;display:grid;gap:6px}
 .report blockquote{margin:0;font-size:16px}
 .report.done{opacity:.55}
+.report .shot{max-width:320px;max-height:420px;border-radius:12px;border:1px solid var(--line);display:block}
 .goal{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .goal span{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:600;background:#F4F1F5;color:var(--muted)}
 .goal span.hit{background:var(--green-soft);color:var(--green)}
@@ -885,6 +886,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     $('n-reports').textContent = open; $('n-reports').hidden = !open;
     $('reports').innerHTML = data.reports.length ? data.reports.map(function (r) {
       return '<div class="report' + (r.reviewed ? ' done' : '') + '"><blockquote>“' + esc(r.body) + '”</blockquote><div class="muted" style="font-size:13px">From ' + esc(r.reported_email || 'deleted account') + ' · reported by ' + esc(r.reporter_email || 'deleted account') + ' · ' + esc(ago(r.reported_at)) + '</div>' +
+        (photoPath(r.body) ? '<div data-shot="' + esc(r.id) + '"><button class="btn ghost small" data-photo="' + esc(photoPath(r.body)) + '" type="button">View photo</button></div>' : '') +
         (r.reviewed ? '<div class="muted" style="font-size:13px">Reviewed</div>' : '<div><button class="btn ghost small" data-review="' + esc(r.id) + '" type="button">Mark reviewed</button></div>') + '</div>';
     }).join('') : '<p class="muted">No reported notes. All clear.</p>';
     var fresh = data.feedback.filter(function (f) { return !f.reviewed_at; }).length;
@@ -940,6 +942,17 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
   });
   document.querySelectorAll('#t-accounts th').forEach(function (th) {
     th.addEventListener('click', function () { sort = { k: th.dataset.k, asc: sort.k === th.dataset.k ? !sort.asc : false }; renderAccounts(); });
+  });
+  // Reported photo moments: the report text names the file ("photo kept for review: moments/<path>]").
+  // Only admins with a two-step session can download a REPORTED moment's photo (migration 046).
+  function photoPath(body) { var m = /photo kept for review: moments\/([^\]\s]+)\]/.exec(body || ''); return m ? m[1] : null; }
+  $('reports').addEventListener('click', async function (e) {
+    var path = e.target.getAttribute && e.target.getAttribute('data-photo'); if (!path) return;
+    var box = e.target.parentNode; e.target.disabled = true; e.target.textContent = 'Loading…';
+    var r = await sb.storage.from('moments').download(path);
+    if (r.error || !r.data) { box.innerHTML = '<span class="muted" style="font-size:13px">Photo no longer available (reported photos are deleted 30 days after the report).</span>'; return; }
+    var img = document.createElement('img'); img.className = 'shot'; img.alt = 'Reported photo'; img.src = URL.createObjectURL(r.data);
+    box.innerHTML = ''; box.appendChild(img);
   });
   $('reports').addEventListener('click', async function (e) {
     var id = e.target.getAttribute && e.target.getAttribute('data-review'); if (!id) return;
