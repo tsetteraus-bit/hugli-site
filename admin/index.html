@@ -102,6 +102,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
 .funnel .num{font-size:13px;color:var(--muted);text-align:right}.funnel .num b{color:var(--ink);font-size:15px}
 .heat td.cell{text-align:center;font-weight:600;min-width:54px}
 .tag.test{background:var(--amber-soft);color:var(--amber)}.tag.plus{background:var(--rose-soft);color:var(--rose-dark)}
+dialog.give{border:1px solid var(--line,#ddd);border-radius:16px;padding:20px;max-width:420px;width:calc(100% - 32px);background:var(--card,#fff);color:inherit}dialog.give::backdrop{background:rgba(0,0,0,.35)}dialog.give label{display:block;margin:12px 0 4px;font-weight:600;font-size:14px}dialog.give select,dialog.give input{width:100%;box-sizing:border-box}dialog.give .row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .linkbtn{background:none;border:0;padding:0;color:var(--rose-dark);font-weight:600;cursor:pointer;text-decoration:underline;font-size:13px}
 @media(max-width:820px){.funnel .row{grid-template-columns:1fr}}
 @media(max-width:820px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--border)}aside .foot{display:none}main{padding:20px 16px}.charts{grid-template-columns:1fr}}
@@ -216,7 +217,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
         <div class="head"><h2>Subscriptions</h2><span class="muted">right now, plus trials and endings in these dates</span></div>
         <div class="cards" id="sub-kpis"></div>
         <div class="tablewrap" style="margin-top:10px"><table id="t-subs"></table></div>
-        <p class="note">One row per person and plan, no names or emails. "Paying" = an active monthly or yearly plan past its free week. "Auto-renew off" = cancelled in the store but still has Plus until the period ends. Monthly revenue (MRR) is an estimate at the Australian list price (A$9.99 a month; A$59.99 a year ÷ 12; A$5.99 / A$39.99 before 0.6.4), before GST and store fees. "Trial → paid": free weeks that started in these dates and have finished; paid = the first year was charged. "Ended" = expired or refunded in these dates. Lifetime purchases never renew and are counted separately.</p>
+        <p class="note">One row per person and plan, no names or emails. "Paying" = an active monthly or yearly plan past its free week. "Auto-renew off" = cancelled in the store but still has Plus until the period ends. Monthly revenue (MRR) is an estimate at the Australian list price (A$9.99 a month; A$59.99 a year ÷ 12; A$5.99 / A$39.99 before 0.6.4), before GST and store fees. "Trial → paid": free weeks that started in these dates and have finished; paid = the first year was charged. "Ended" = expired or refunded in these dates. Lifetime purchases never renew and are counted separately. Plus you gave for free is left out of every number except "Plus given free".</p>
       </div>
       <div class="panel">
         <div class="head"><h2>Sales</h2><div class="tools"><label class="muted" style="font-size:14px">A$ per US$ <input type="number" id="f-usd" step="0.01" min="0.5" max="3" style="width:90px"></label><button class="btn ghost small" id="b-csv-sales" type="button">Export CSV</button></div></div>
@@ -273,6 +274,20 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
 
     <section id="s-accounts">
       <div class="panel" style="margin-top:0">
+        <div class="head"><h2>Plus given free</h2><span class="muted" id="gift-sub"></span></div>
+        <div class="tablewrap"><table id="t-gifts"><thead><tr><th>Email</th><th>Given</th><th>Length</th><th>Until</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+        <p class="note">Give Plus from the Accounts list below ("Give Plus" in the Plus column). It covers their partner too while they're linked, like bought Plus. No sale is recorded and no one is charged. A gift with an end date simply stops then (the app shows it like a plan that doesn't renew); "Take back" ends it now. Bought Plus is never touched by this.</p>
+      </div>
+      <dialog class="give" id="d-give"><form method="dialog" id="f-give">
+        <h2 style="margin:0 0 4px">Give Plus</h2><div class="muted" id="give-who"></div>
+        <label for="give-len">How long</label>
+        <select id="give-len"><option value="1">1 month</option><option value="3">3 months</option><option value="12" selected>12 months</option><option value="">Forever</option></select>
+        <label for="give-note">Note for you (optional)</label>
+        <input id="give-note" maxlength="100" placeholder="e.g. First 10 couples">
+        <p class="muted" style="font-size:13px">Their partner gets Plus too while they're linked. Giving again replaces the length.</p>
+        <div class="row"><button class="btn ghost small" value="cancel" type="submit">Cancel</button><button class="btn small" id="give-ok" value="ok" type="submit">Give Plus</button></div>
+      </form></dialog>
+      <div class="panel">
         <div class="head"><h2>Accounts</h2>
           <div class="tools"><input type="search" id="q" placeholder="Search email or name" aria-label="Search accounts">
             <select id="a-joined" aria-label="Joined"><option value="">Joined any time</option><option value="span">Joined in the chosen dates</option></select>
@@ -341,7 +356,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
   });
   var $ = function (id) { return document.getElementById(id); };
-  var data = { overview: null, users: [], reports: [], waitlist: [], daily: [], pairs: null, sales: [], features: [] };
+  var data = { overview: null, users: [], reports: [], waitlist: [], daily: [], pairs: null, sales: [], features: [], gifts: [] };
   var sort = { k: 'signed_up', asc: false };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -417,10 +432,10 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
   // ---------- data ----------
   async function load() {
     $('updated').textContent = 'Loading…'; growthCache = {};
-    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_accounts'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 365 }), sb.rpc('admin_pairs'), sb.rpc('admin_feedback', { p_limit: 200 }), sb.rpc('admin_sales'), sb.rpc('admin_features', { p_days: 1100 }), sb.rpc('admin_subscriptions')]);
+    var res = await Promise.all([sb.rpc('admin_overview'), sb.rpc('admin_accounts'), sb.rpc('admin_reports'), sb.rpc('admin_waitlist'), sb.rpc('admin_daily', { p_days: 365 }), sb.rpc('admin_pairs'), sb.rpc('admin_feedback', { p_limit: 200 }), sb.rpc('admin_sales'), sb.rpc('admin_features', { p_days: 1100 }), sb.rpc('admin_subscriptions'), sb.rpc('admin_gifts')]);
     var err = res.map(function (r) { return r.error; }).filter(Boolean)[0];
     if (err) { if (/Two-step|Not allowed/.test(err.message)) return route(); $('updated').textContent = 'Could not load: ' + err.message; return; }
-    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data; data.feedback = res[6].data || []; data.sales = res[7].data || []; data.features = res[8].data || []; data.subs = res[9].data || [];
+    data.overview = res[0].data; data.users = res[1].data || []; data.reports = res[2].data || []; data.waitlist = res[3].data || []; data.daily = res[4].data || []; data.pairs = res[5].data; data.feedback = res[6].data || []; data.sales = res[7].data || []; data.features = res[8].data || []; data.subs = res[9].data || []; data.gifts = res[10].data || [];
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' });
     render();
     loadHealth();
@@ -549,7 +564,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
   function renderRevenue(s, g) {
     var cur = salesIn(s).sort(function (a, b) { return a.purchased_at < b.purchased_at ? 1 : -1; }), st = revStats(cur), prev = F.compare ? revStats(salesIn(prevSpan(s))) : null;
     var hidden = data.sales.filter(function (x) { return (x.test_buyer || x.sandbox || x.store === 'test') && inSpan(dayOf(x.purchased_at), s); }).length;
-    var ppl = people(), buyers = ppl.filter(function (u) { return u.plus === 'mine'; }).length, withPlus = ppl.filter(function (u) { return u.plus; }).length;
+    var ppl = people(), gifted = giftSet(), buyers = ppl.filter(function (u) { return u.plus === 'mine' && !gifted[u.id]; }).length, nGift = ppl.filter(function (u) { return u.plus === 'mine' && gifted[u.id]; }).length, withPlus = ppl.filter(function (u) { return u.plus; }).length;
     var linkedNow = ppl.filter(function (u) { return u.linked; }).length;
     var lag = median(cur.filter(function (x) { return x.days_after_link != null; }).map(function (x) { return Number(x.days_after_link); }));
     $('rev-kpis').innerHTML =
@@ -557,7 +572,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
       kpiD('You keep (est.)', money(st.keep), 'after GST and store fees', st.keep, prev && prev.keep) +
       kpiD('Sales', st.sales, st.refunds + ' refunded', st.sales, prev && prev.sales) +
       kpiD('Average sale', st.sales - st.refunds ? money(st.gross / (st.sales - st.refunds)) : 'n/a', 'A$4.99 list price in Australia') +
-      kpi('People with Plus', withPlus, buyers + ' bought it, ' + (withPlus - buyers) + ' through their partner') +
+      kpi('People with Plus', withPlus, buyers + ' bought it, ' + (nGift ? nGift + ' given free, ' : '') + (withPlus - buyers - nGift) + ' through their partner') +
       kpi('Linked people with Plus', pct(pctOf(ppl.filter(function (u) { return u.linked && u.plus; }).length, linkedNow)), 'of ' + linkedNow + ' linked now') +
       kpi('Days from linking to buying', lag == null ? 'n/a' : lag, 'median, sales in these dates') +
       kpi('Test purchases', hidden, F.hideTest ? 'hidden (licence testers, TestFlight, test accounts)' : 'included above');
@@ -614,7 +629,8 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
         ended: list.filter(ended).length,
         mrr: paying.reduce(function (m, x) { return m + (SUB_PRICE[x.plan] || 0); }, 0) };
     }
-    var subs = rows.filter(function (x) { return x.plan !== 'lifetime'; }), all = stats(subs);
+    var subs = rows.filter(function (x) { return x.plan !== 'lifetime' && x.plan !== 'gift'; }), all = stats(subs);
+    var gifts = rows.filter(function (x) { return x.plan === 'gift' && active(x); }).length;
     var lifetime = rows.filter(function (x) { return x.plan === 'lifetime' && active(x); }).length;
     var trials = subs.filter(function (x) { return x.trial_started_at && inSpan(dayOf(x.trial_started_at), s); });
     var done = trials.filter(function (x) { return !x.in_trial || !active(x); });
@@ -626,7 +642,8 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
       kpi('Auto-renew off', all.off, 'cancelled, Plus until the period ends') +
       kpi('Renewing in 7 days', all.soon, 'auto-renew on') +
       kpi('Ended', all.ended, 'expired or refunded in these dates') +
-      kpi('Lifetime owners', lifetime, 'paid once, never renews');
+      kpi('Lifetime owners', lifetime, 'paid once, never renews') +
+      kpi('Plus given free', gifts, 'not counted above');
     var PLANS = [['monthly', 'Monthly'], ['yearly', 'Yearly']];
     $('t-subs').innerHTML = '<thead><tr><th>Plan</th><th class="num">Active</th><th class="num">In free week</th><th class="num">Paying</th><th class="num">Auto-renew off</th><th class="num">Ended (dates)</th><th class="num">MRR (est.)</th></tr></thead><tbody>' +
       PLANS.map(function (p) {
@@ -881,6 +898,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     }).join('');
 
     renderAccounts();
+    renderGifts();
     $('n-accounts').textContent = data.users.length;
     var open = data.reports.filter(function (r) { return !r.reviewed; }).length;
     $('n-reports').textContent = open; $('n-reports').hidden = !open;
@@ -904,6 +922,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
   function renderAccounts() {
     var q = $('q').value.trim().toLowerCase(), sp = span();
     var fj = $('a-joined').value, fl = $('a-linked').value, fp = $('a-plus').value, fa = $('a-active').value;
+    var gifted = giftSet();
     var rows = people().filter(function (u) {
       if (q && !(u.email || '').toLowerCase().includes(q) && !(u.display_name || '').toLowerCase().includes(q)) return false;
       if (fj === 'span' && !inSpan(dayOf(u.signed_up), sp)) return false;
@@ -923,7 +942,7 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     $('t-accounts').querySelector('tbody').innerHTML = rows.map(function (u) {
       return '<tr><td>' + esc(u.email) + '</td><td>' + esc(u.display_name || '') + '</td><td>' + esc(fmtDate(u.signed_up)) + '</td><td>' + esc(ago(u.last_sign_in)) + '</td><td>' + esc(ago(u.last_active)) + '</td>' +
         '<td><span class="tag ' + (u.linked ? 'yes">Linked' : 'no">No') + '</span></td>' +
-        '<td>' + (u.plus ? '<span class="tag plus">' + (u.plus === 'mine' ? 'Bought' : 'Partner') + '</span>' : '') + '</td><td>' + esc(u.platform === 'ios' ? 'iPhone' : u.platform === 'android' ? 'Android' : u.platform || '') + '</td>' +
+        '<td>' + (u.plus ? '<span class="tag plus">' + (u.plus === 'mine' ? (gifted[u.id] ? 'Gift' : 'Bought') : 'Partner') + '</span> ' : '') + (u.plus !== 'mine' || gifted[u.id] ? '<button class="linkbtn" data-give="' + esc(u.id) + '" data-email="' + esc(u.email || '') + '" type="button">' + (gifted[u.id] ? 'Change' : 'Give Plus') + '</button>' : '') + '</td><td>' + esc(u.platform === 'ios' ? 'iPhone' : u.platform === 'android' ? 'Android' : u.platform || '') + '</td>' +
         '<td><span class="tag ' + (u.notifications_on ? 'yes">On' : 'no">Off') + '</span></td><td class="num">' + esc(u.checkins_7d) + '</td>' +
         '<td>' + (u.is_test ? '<span class="tag test">Test</span> ' : '') + (u.marked_test ? '<button class="linkbtn" data-test="' + esc(u.id) + '" data-on="0" type="button">Not test</button>'
           : u.is_test ? '' : '<button class="linkbtn" data-test="' + esc(u.id) + '" data-on="1" type="button">Mark test</button>') + '</td></tr>';
@@ -931,9 +950,39 @@ select,input[type=date],input[type=number]{min-height:36px;padding:0 10px;border
     $('acc-count').textContent = rows.length + ' of ' + data.users.length + ' accounts' + (F.hideTest ? ' (test accounts hidden)' : '') + '. Test accounts: e2e/demo/review/admin accounts automatically, plus any you mark.';
     document.querySelectorAll('#t-accounts th').forEach(function (th) { th.classList.toggle('sorted', th.dataset.k === sort.k); th.classList.toggle('asc', th.dataset.k === sort.k && sort.asc); });
   }
+  // ---------- Plus given free (migration 047) ----------
+  function giftSet() { var m = {}; (data.gifts || []).forEach(function (g) { if (g.active) m[g.user_id] = g; }); return m; }
+  function renderGifts() {
+    var g = data.gifts || [], on = g.filter(function (x) { return x.active; }).length;
+    $('gift-sub').textContent = on + ' active' + (g.length > on ? ', ' + (g.length - on) + ' ended' : '');
+    $('t-gifts').querySelector('tbody').innerHTML = g.slice().sort(function (a, b) { return a.given_at < b.given_at ? 1 : -1; }).map(function (x) {
+      return '<tr><td>' + esc(x.email || 'deleted account') + '</td><td>' + esc(fmtDate(x.given_at)) + '</td><td>' + esc(x.months ? x.months + (x.months === 1 ? ' month' : ' months') : 'Forever') + '</td><td>' + esc(x.until ? fmtDate(x.until) : '') + '</td><td>' + esc(x.note || '') + '</td>' +
+        '<td><span class="tag ' + (x.active ? 'yes">Active' : 'no">Ended') + '</span></td><td>' + (x.active ? '<button class="linkbtn" data-take="' + esc(x.user_id) + '" data-email="' + esc(x.email || '') + '" type="button">Take back</button>' : '') + '</td></tr>';
+    }).join('') || '<tr><td colspan="7" class="muted">None yet.</td></tr>';
+  }
+  var giveTo = null;
+  $('f-give').addEventListener('submit', async function (e) {
+    if (e.submitter && e.submitter.value !== 'ok') return;
+    e.preventDefault();
+    var len = $('give-len').value, btn = $('give-ok'); btn.disabled = true;
+    var r = await sb.rpc('admin_give_plus', { p_user: giveTo, p_months: len ? Number(len) : null, p_note: $('give-note').value.trim() || null });
+    btn.disabled = false;
+    if (r.error) { alert('Could not give Plus: ' + r.error.message); return; }
+    $('d-give').close(); load();
+  });
+  $('t-gifts').addEventListener('click', async function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute('data-take'); if (!id) return;
+    if (!confirm('Take Plus back from ' + (e.target.getAttribute('data-email') || 'this account') + '? It ends now, for their partner too.')) return;
+    e.target.disabled = true;
+    var r = await sb.rpc('admin_take_plus', { p_user: id });
+    if (r.error) { alert('Could not take it back: ' + r.error.message); e.target.disabled = false; return; }
+    load();
+  });
   $('q').addEventListener('input', renderAccounts);
   ['a-joined', 'a-linked', 'a-plus', 'a-active'].forEach(function (id) { $(id).addEventListener('change', renderAccounts); });
   $('t-accounts').addEventListener('click', async function (e) {
+    var gid = e.target.getAttribute && e.target.getAttribute('data-give');
+    if (gid) { giveTo = gid; $('give-who').textContent = e.target.getAttribute('data-email') || ''; $('give-note').value = ''; $('give-len').value = '12'; $('d-give').showModal(); return; }
     var id = e.target.getAttribute && e.target.getAttribute('data-test'); if (!id) return;
     e.target.disabled = true;
     var r = await sb.rpc('admin_mark_test', { p_user: id, p_test: e.target.getAttribute('data-on') === '1' });
